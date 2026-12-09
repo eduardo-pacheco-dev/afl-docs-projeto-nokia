@@ -1,0 +1,43 @@
+{
+  "name": "gestao-servicos",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "CRUD de serviços com React, Vite, IBM Carbon e Google Sheets",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build && node scripts/copy-to-gas.mjs",
+    "preview": "vite preview",
+    "test": "node --test tests/backend.test.js",
+    "test:watch": "node --test --watch tests/backend.test.js",
+    "gas:push": "npm run build && clasp push",
+    "gas:open": "clasp open"
+  },
+  "dependencies": {
+    "@carbon/icons-react": "^11.93.0",
+    "@carbon/react": "^1.122.1",
+    "@ibm/plex": "^6.4.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-is": "^19.3.1"
+  },
+  "devDependencies": {
+    "@google/clasp": "^3.4.1",
+    "@vitejs/plugin-react": "^5.2.0",
+    "sass": "^1.109.0",
+    "vite": "^7.3.8",
+    "vite-plugin-singlefile": "^2.3.4"
+  },
+  "main": "vite.config.js",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/eduardo-pacheco-dev/afl-docs-projeto-nokia.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/eduardo-pacheco-dev/afl-docs-projeto-nokia/issues"
+  },
+  "homepage": "https://github.com/eduardo-pacheco-dev/afl-docs-projeto-nokia#readme"
+}

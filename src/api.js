@@ -1,0 +1,63 @@
+import { mockApi } from './mockApi.js';
+
+/**
+ * No Apps Script o cliente conversa com as funções do Code.js por meio de
+ * google.script.run. Fora dele (npm run dev) usamos um mock em localStorage.
+ */
+export const isAppsScript =
+  typeof window !== 'undefined' &&
+  Boolean(window.google && window.google.script && window.google.script.run);
+
+function callAppsScript(functionName, ...args) {
+  return new Promise((resolve, reject) => {
+    const runner = window.google.script.run
+      .withSuccessHandler(resolve)
+      .withFailureHandler((error) => {
+        const message =
+          typeof error === 'string'
+            ? error
+            : error && error.message
+              ? error.message
+              : 'Não foi possível concluir a operação. Tente novamente.';
+        reject(new Error(message));
+      });
+
+    runner[functionName](...args);
+  });
+}
+
+export const api = {
+  listar() {
+    return isAppsScript ? callAppsScript('listarServicos') : mockApi.listar();
+  },
+
+  obterConfiguracoes() {
+    return isAppsScript
+      ? callAppsScript('obterConfiguracoes')
+      : mockApi.obterConfiguracoes();
+  },
+
+  salvarConfiguracoes(config) {
+    return isAppsScript
+      ? callAppsScript('salvarConfiguracoes', config)
+      : mockApi.salvarConfiguracoes(config);
+  },
+
+  criar(payload) {
+    return isAppsScript
+      ? callAppsScript('criarServico', payload)
+      : mockApi.criar(payload);
+  },
+
+  atualizar(id, payload) {
+    return isAppsScript
+      ? callAppsScript('atualizarServico', id, payload)
+      : mockApi.atualizar(id, payload);
+  },
+
+  excluir(id) {
+    return isAppsScript
+      ? callAppsScript('excluirServico', id)
+      : mockApi.excluir(id);
+  },
+};
