@@ -14,6 +14,7 @@ CRUD de serviços feito com **React + Vite**, publicado como **web app do Google
 - **Checklist** por serviço em formato de **timeline**, com as tarefas **MOS**, **Instalação** e **RFA**, incluindo progresso e data de conclusão.
 - Seção de **rejeições** por serviço, com várias ocorrências, motivo, prazo de resolução, status pendente/resolvida e indicação de retorno a campo.
 - Seção de **comentários** por serviço, com identificação do e-mail do autor, registro cronológico e remoção.
+- **Página de cronograma** por serviço, com calendário de segunda a sexta e atividades por dia.
 - Exclusão com confirmação em modal de perigo.
 - Estados de carregamento, catálogo vazio, busca sem resultados e erro com ação de nova tentativa.
 - Notificações de sucesso e de erro.
@@ -192,6 +193,17 @@ Os dados relacionados ficam em **abas separadas**, uma linha por registro, sem J
 | `criadoEm` | Data/hora ISO 8601 |
 | `autorEmail` | E-mail do usuário que comentou |
 
+**Aba `Cronograma`**
+
+| Coluna | Conteúdo |
+| --- | --- |
+| `id` | UUID da atividade |
+| `servicoId` | ID do serviço |
+| `titulo` | Título da atividade |
+| `descricao` | Descrição (opcional) |
+| `data` | Data da atividade (`AAAA-MM-DD`) |
+| `criadoEm` | Data/hora ISO 8601 |
+
 **Aba `Anexos`**
 
 | Coluna | Conteúdo |
@@ -248,6 +260,16 @@ Cada serviço pode ter vários comentários, exibidos abaixo das rejeições na 
 - É possível remover um comentário.
 - Os registros ficam na aba `Comentarios`, uma linha por comentário.
 
+### Cronograma
+
+Cada serviço tem uma página de cronograma em `#/servicos/<id>/cronograma`, acessível pelo botão **Cronograma** na página de detalhes.
+
+- O calendário exibe apenas **segunda a sexta**; sábados e domingos não fazem parte do cronograma.
+- Clique em um dia para adicionar uma atividade com título, data e descrição opcional.
+- Clique em uma atividade para ver os detalhes e removê-la.
+- Datas de fim de semana são rejeitadas tanto no navegador quanto no backend.
+- As atividades ficam na aba `Cronograma`, uma linha por atividade.
+
 ### Anexos no Google Drive
 
 A seção **Anexos** da página de detalhes permite enviar arquivos para três tipos: **TSSR**, **DOC-D** e **DWG**. Cada serviço pode ter vários arquivos do mesmo tipo.
@@ -259,17 +281,17 @@ A seção **Anexos** da página de detalhes permite enviar arquivos para três t
 - Remover um anexo envia o arquivo para a lixeira do Drive e atualiza a planilha.
 - O escopo `https://www.googleapis.com/auth/drive.file` foi adicionado ao `server/appsscript.json`. Na primeira execução após a atualização, o Apps Script pode solicitar autorização do Drive. Se o upload retornar erro de permissão, abra o editor do Apps Script, execute qualquer função e aceite a autorização do Drive.
 
-### Implantação atual (v1.18.2)
+### Implantação atual (v1.19.0)
 
-- **Versão da implantação:** `v1.18.2`
-- **Versão interna do script:** `38`
+- **Versão da implantação:** `v1.19.0`
+- **Versão interna do script:** `39`
 - **Deployment ID:** `AKfycbzyrjMrCakubyUiiJ6D9TAHhQN9pPMAH2HJwXkVIV5BqIttyOtRx649JqgSKpeEWg`
 - **URL do web app:**  
   https://script.google.com/a/macros/aflengenharia.com/s/AKfycbzyrjMrCakubyUiiJ6D9TAHhQN9pPMAH2HJwXkVIV5BqIttyOtRx649JqgSKpeEWg/exec
 - **Acesso:** `MYSELF` — somente a conta que fez a implantação abre a URL.
 - **Executar como:** `USER_DEPLOYING` — o app usa a conta do proprietário para acessar a planilha.
 
-A v1.0.0 permanece no histórico como versão 2 do script. A v1.1.0 (versão 3) adicionou AFL Code, OC e os campos OS FAM. A v1.1.2 (versão 5) removeu o campo URL do CRUD. A v1.2.0 (versão 6) adicionou Responsável técnico e Responsável analista. A v1.3.0 (versão 7) adicionou Site Id, End Id, ID Detentora e Detentora. A v1.4.0 (versão 8) transformou o modal em etapas. A v1.5.0 (versão 9) adicionou a página de configurações. A v1.5.1 (versão 10) adicionou a ordenação. A v1.5.2 (versão 11) adicionou arrastar e soltar. A v1.6.0 (versão 12) adicionou a configuração de responsáveis. A v1.6.1 (versão 13) substituiu as setas por edição inline. A v1.7.0 (versão 14) adicionou paginação e visualizações em tabela e cartões. A v1.7.1 (versão 15) trocou os textos do seletor de visualização por ícones. A v1.7.2 (versão 16) corrigiu o espaço em branco no seletor de visualização. A v1.8.0 (versão 17) adicionou o campo Projeto e sua configuração. A v1.9.0 (versão 18) adicionou a página de detalhes. A v1.9.1 (versão 19) redesenhou a página de detalhes com resumo visual e cards. A v1.10.0 (versão 20) adicionou anexos TSSR, DOC-D e DWG com upload para o Google Drive. A v1.11.0 (versão 21) adicionou latitude, longitude e a seção de mapa na página de detalhes. A v1.12.0 (versão 22) passou a aceitar coordenadas em decimal ou graus e a exibir os dois formatos nos detalhes. A v1.12.1 (versão 23) moveu a seção de mapa para logo abaixo de Site e detentora. A v1.13.0 (versão 24) adicionou o checklist com as tarefas MOS, Instalação e RFA. A v1.14.0 (versão 25) adicionou a seção de rejeições com prazo de resolução e status. A v1.14.1 (versão 26) corrigiu o limite de colunas na migração da coluna legada `urlAntiga`, que impedia o carregamento dos serviços em planilhas com 26 colunas. A v1.14.2 (versão 27) moveu a seção de rejeições para logo abaixo do mapa. A v1.15.0 (versão 28) adicionou o retorno a campo nas rejeições e passou o formulário para um modal. A v1.15.1 (versão 29) transformou o checklist em uma timeline vertical. A v1.16.0 (versão 30) removeu o armazenamento em JSON: anexos, checklist e rejeições agora ficam em abas separadas (`Anexos`, `Checklist` e `Rejeicoes`). A v1.17.0 (versão 31) tornou as tarefas do checklist configuráveis, com ordem e exigência de anexo para conclusão. A v1.17.1 (versão 32) passou a abrir um modal de anexo ao tentar concluir uma tarefa que exige documento. A v1.17.2 (versão 33) melhorou o cabeçalho da página de detalhes, com descrição, tags e metadados do serviço. A v1.17.3 (versão 34) ajustou o espaçamento inferior do cabeçalho. A v1.17.4 (versão 35) corrigiu a sobreposição das seções sobre o cabeçalho durante o scroll. A v1.18.0 (versão 36) adicionou a seção de comentários abaixo das rejeições. A v1.18.1 (versão 37) passou a registrar o e-mail do autor de cada comentário. A v1.18.2 (versão 38) reorganizou a página de configurações em blocos de classificação, responsáveis e checklist.
+A v1.0.0 permanece no histórico como versão 2 do script. A v1.1.0 (versão 3) adicionou AFL Code, OC e os campos OS FAM. A v1.1.2 (versão 5) removeu o campo URL do CRUD. A v1.2.0 (versão 6) adicionou Responsável técnico e Responsável analista. A v1.3.0 (versão 7) adicionou Site Id, End Id, ID Detentora e Detentora. A v1.4.0 (versão 8) transformou o modal em etapas. A v1.5.0 (versão 9) adicionou a página de configurações. A v1.5.1 (versão 10) adicionou a ordenação. A v1.5.2 (versão 11) adicionou arrastar e soltar. A v1.6.0 (versão 12) adicionou a configuração de responsáveis. A v1.6.1 (versão 13) substituiu as setas por edição inline. A v1.7.0 (versão 14) adicionou paginação e visualizações em tabela e cartões. A v1.7.1 (versão 15) trocou os textos do seletor de visualização por ícones. A v1.7.2 (versão 16) corrigiu o espaço em branco no seletor de visualização. A v1.8.0 (versão 17) adicionou o campo Projeto e sua configuração. A v1.9.0 (versão 18) adicionou a página de detalhes. A v1.9.1 (versão 19) redesenhou a página de detalhes com resumo visual e cards. A v1.10.0 (versão 20) adicionou anexos TSSR, DOC-D e DWG com upload para o Google Drive. A v1.11.0 (versão 21) adicionou latitude, longitude e a seção de mapa na página de detalhes. A v1.12.0 (versão 22) passou a aceitar coordenadas em decimal ou graus e a exibir os dois formatos nos detalhes. A v1.12.1 (versão 23) moveu a seção de mapa para logo abaixo de Site e detentora. A v1.13.0 (versão 24) adicionou o checklist com as tarefas MOS, Instalação e RFA. A v1.14.0 (versão 25) adicionou a seção de rejeições com prazo de resolução e status. A v1.14.1 (versão 26) corrigiu o limite de colunas na migração da coluna legada `urlAntiga`, que impedia o carregamento dos serviços em planilhas com 26 colunas. A v1.14.2 (versão 27) moveu a seção de rejeições para logo abaixo do mapa. A v1.15.0 (versão 28) adicionou o retorno a campo nas rejeições e passou o formulário para um modal. A v1.15.1 (versão 29) transformou o checklist em uma timeline vertical. A v1.16.0 (versão 30) removeu o armazenamento em JSON: anexos, checklist e rejeições agora ficam em abas separadas (`Anexos`, `Checklist` e `Rejeicoes`). A v1.17.0 (versão 31) tornou as tarefas do checklist configuráveis, com ordem e exigência de anexo para conclusão. A v1.17.1 (versão 32) passou a abrir um modal de anexo ao tentar concluir uma tarefa que exige documento. A v1.17.2 (versão 33) melhorou o cabeçalho da página de detalhes, com descrição, tags e metadados do serviço. A v1.17.3 (versão 34) ajustou o espaçamento inferior do cabeçalho. A v1.17.4 (versão 35) corrigiu a sobreposição das seções sobre o cabeçalho durante o scroll. A v1.18.0 (versão 36) adicionou a seção de comentários abaixo das rejeições. A v1.18.1 (versão 37) passou a registrar o e-mail do autor de cada comentário. A v1.18.2 (versão 38) reorganizou a página de configurações em blocos de classificação, responsáveis e checklist. A v1.19.0 (versão 39) adicionou a página de cronograma com calendário de segunda a sexta.
 
 Para liberar o acesso a outras pessoas, altere `webapp.access` em `server/appsscript.json` para `DOMAIN` (somente o domínio) ou `ANYONE`/`ANYONE_ANONYMOUS` (público), faça o push e crie uma nova versão/implantação. Também é possível editar o acesso em **Implantar → Gerenciar implantações**.
 
@@ -298,6 +320,7 @@ Ela cobre:
 - configuração de tarefas do checklist com ordem e exigência de anexo;
 - registro, resolução e remoção de rejeições com prazo e retorno a campo;
 - registro e remoção de comentários;
+- registro e remoção de atividades do cronograma, com bloqueio de fins de semana;
 - execução da suíte de integração do Apps Script sem tocar na planilha de produção.
 
 ### Ambiente de teste no Google Apps Script

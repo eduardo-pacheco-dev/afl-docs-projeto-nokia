@@ -521,7 +521,9 @@ function createGas({ withTests = false } = {}) {
         resolverRejeicao,
         removerRejeicao,
         adicionarComentario,
-        removerComentario
+        removerComentario,
+        adicionarEventoCronograma,
+        removerEventoCronograma
       };
       globalThis.__internals = {
         getSheet_,

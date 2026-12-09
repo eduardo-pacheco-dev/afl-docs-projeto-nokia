@@ -75,6 +75,7 @@ export default function ServiceDetailsPage({
   onEdit,
   onDelete,
   onServiceUpdated,
+  onSchedule,
 }) {
   const title = service ? service.nome : 'Detalhes do serviço';
   const latitude = service ? String(service.latitude || '').trim() : '';
@@ -112,6 +113,13 @@ export default function ServiceDetailsPage({
                   onClick={() => onEdit(service)}
                 >
                   Editar serviço
+                </Button>
+                <Button
+                  kind="tertiary"
+                  renderIcon={Calendar}
+                  onClick={() => onSchedule(service)}
+                >
+                  Cronograma
                 </Button>
                 <Button
                   kind="danger--tertiary"

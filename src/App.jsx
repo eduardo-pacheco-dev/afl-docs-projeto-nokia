@@ -22,6 +22,7 @@ import ServiceFormModal from './components/ServiceFormModal.jsx';
 import DeleteServiceModal from './components/DeleteServiceModal.jsx';
 import ConfigurationPage from './components/ConfigurationPage.jsx';
 import ServiceDetailsPage from './components/ServiceDetailsPage.jsx';
+import ServiceSchedulePage from './components/ServiceSchedulePage.jsx';
 
 const sortServices = (list) =>
   [...list].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
@@ -38,9 +39,17 @@ function getRouteFromHash() {
   }
 
   if (hash.startsWith('servicos/')) {
+    const rest = hash.slice('servicos/'.length);
+    const [encodedId, subview] = rest.split('/');
+    const serviceId = decodeURIComponent(encodedId || '');
+
+    if (subview === 'cronograma') {
+      return { view: 'schedule', serviceId };
+    }
+
     return {
       view: 'details',
-      serviceId: decodeURIComponent(hash.slice('servicos/'.length)),
+      serviceId,
     };
   }
 
@@ -108,9 +117,11 @@ export default function App() {
     const hash =
       nextView === 'config'
         ? '#/configuracoes'
-        : nextView === 'details'
-          ? `#/servicos/${encodeURIComponent(serviceId || '')}`
-          : '#/servicos';
+        : nextView === 'schedule'
+          ? `#/servicos/${encodeURIComponent(serviceId || '')}/cronograma`
+          : nextView === 'details'
+            ? `#/servicos/${encodeURIComponent(serviceId || '')}`
+            : '#/servicos';
 
     if (window.location.hash !== hash) {
       window.location.hash = hash;
@@ -270,7 +281,7 @@ export default function App() {
   }, []);
 
   const selectedService =
-    view === 'details'
+    view === 'details' || view === 'schedule'
       ? services.find((service) => service.id === route.serviceId) || null
       : null;
 
@@ -284,8 +295,12 @@ export default function App() {
         <HeaderNavigation aria-label="Navegação principal">
           <HeaderMenuItem
             href="#/servicos"
-            isActive={view === 'services' || view === 'details'}
-            isCurrentPage={view === 'services' || view === 'details'}
+            isActive={
+              view === 'services' || view === 'details' || view === 'schedule'
+            }
+            isCurrentPage={
+              view === 'services' || view === 'details' || view === 'schedule'
+            }
           >
             Serviços
           </HeaderMenuItem>
@@ -316,8 +331,17 @@ export default function App() {
             </>
           ) : (
             <HeaderGlobalAction
-              aria-label="Voltar para serviços"
-              onClick={() => navigate('services')}
+              aria-label={
+                view === 'schedule'
+                  ? 'Voltar para detalhes'
+                  : 'Voltar para serviços'
+              }
+              onClick={() =>
+                navigate(
+                  view === 'schedule' ? 'details' : 'services',
+                  view === 'schedule' ? route.serviceId : null
+                )
+              }
             >
               <ArrowLeft />
             </HeaderGlobalAction>
@@ -399,6 +423,14 @@ export default function App() {
             loading={loading}
             onEdit={openEdit}
             onDelete={openDelete}
+            onServiceUpdated={handleServiceUpdated}
+            onSchedule={(service) => navigate('schedule', service.id)}
+          />
+        ) : view === 'schedule' ? (
+          <ServiceSchedulePage
+            service={selectedService}
+            loading={loading}
+            onBack={() => navigate('details', route.serviceId)}
             onServiceUpdated={handleServiceUpdated}
           />
         ) : (

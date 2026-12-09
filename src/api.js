@@ -108,4 +108,16 @@ export const api = {
       ? callAppsScript('removerComentario', servicoId, comentarioId)
       : mockApi.removerComentario(servicoId, comentarioId);
   },
+
+  adicionarEventoCronograma(servicoId, payload) {
+    return isAppsScript
+      ? callAppsScript('adicionarEventoCronograma', servicoId, payload)
+      : mockApi.adicionarEventoCronograma(servicoId, payload);
+  },
+
+  removerEventoCronograma(servicoId, eventoId) {
+    return isAppsScript
+      ? callAppsScript('removerEventoCronograma', servicoId, eventoId)
+      : mockApi.removerEventoCronograma(servicoId, eventoId);
+  },
 };
