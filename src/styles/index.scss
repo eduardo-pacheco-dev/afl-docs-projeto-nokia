@@ -500,6 +500,10 @@ body {
   padding-block-end: spacing.$spacing-06;
 }
 
+.details-header {
+  z-index: 10;
+}
+
 .details-header__meta-item {
   display: flex;
   flex-direction: column;
