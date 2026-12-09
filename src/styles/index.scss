@@ -260,6 +260,25 @@ body {
   margin-block-end: spacing.$spacing-05;
 }
 
+.config-group {
+  margin-block: spacing.$spacing-06 spacing.$spacing-04;
+  padding-block-end: spacing.$spacing-04;
+  border-block-end: 1px solid colors.$gray-20;
+}
+
+.config-group__title {
+  @include type.type-style('heading-03');
+
+  margin: 0 0 0.25rem;
+}
+
+.config-group__description {
+  @include type.type-style('body-01');
+
+  margin: 0;
+  color: colors.$gray-70;
+}
+
 .config-card {
   block-size: 100%;
   padding: spacing.$spacing-06;

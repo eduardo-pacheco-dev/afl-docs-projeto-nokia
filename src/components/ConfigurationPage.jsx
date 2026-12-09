@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Button,
   Column,
@@ -97,6 +97,17 @@ const SECTIONS = [
     requiredOption: false,
   },
 ];
+
+function ConfigGroupHeader({ title, description }) {
+  return (
+    <Column sm={4} md={8} lg={16}>
+      <div className="config-group">
+        <h2 className="config-group__title">{title}</h2>
+        <p className="config-group__description">{description}</p>
+      </div>
+    </Column>
+  );
+}
 
 function cloneConfig(config) {
   return {
@@ -428,12 +439,24 @@ export default function ConfigurationPage({ config, services, onSave }) {
       )}
 
       {SECTIONS.map((section, index) => (
-        <Column
-          key={section.key}
-          sm={4}
-          md={8}
-          lg={4}
-        >
+        <Fragment key={section.key}>
+          {index === 0 && (
+            <ConfigGroupHeader
+              title="Classificação e catálogo"
+              description="Categorias, status, criticidades e projetos usados para organizar os serviços."
+            />
+          )}
+          {index === 4 && (
+            <ConfigGroupHeader
+              title="Responsáveis"
+              description="Sugestões de pessoas e times usadas no preenchimento do cadastro."
+            />
+          )}
+          <Column
+            sm={4}
+            md={8}
+            lg={4}
+          >
           <Tile className="config-card">
             <h2 className="config-card__title">{section.title}</h2>
             <p className="config-card__description">{section.description}</p>
@@ -634,9 +657,15 @@ export default function ConfigurationPage({ config, services, onSave }) {
             </form>
           </Tile>
         </Column>
+        </Fragment>
       ))}
 
-      <Column sm={4} md={8} lg={4}>
+      <ConfigGroupHeader
+        title="Checklist"
+        description="Tarefas exibidas na timeline de cada serviço, com ordem e exigência de anexo."
+      />
+
+      <Column sm={4} md={8} lg={8}>
         <ChecklistConfigCard
           items={draft.checklist}
           saving={saving}

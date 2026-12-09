@@ -220,7 +220,7 @@ export default function ChecklistConfigCard({ items, saving, onChange }) {
 
   return (
     <Tile className="config-card checklist-config-card">
-      <h2 className="config-card__title">Checklist</h2>
+      <h2 className="config-card__title">Tarefas</h2>
       <p className="config-card__description">
         Tarefas da timeline exibida nos detalhes do serviço.
       </p>
