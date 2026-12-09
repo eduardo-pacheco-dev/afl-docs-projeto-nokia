@@ -454,6 +454,11 @@ function createGas({ withTests = false } = {}) {
     },
     SpreadsheetApp: spreadsheetApp,
     DriveApp: driveApp,
+    Session: {
+      getActiveUser: () => ({
+        getEmail: () => 'teste@aflengenharia.com',
+      }),
+    },
     PropertiesService: {
       getScriptProperties: () => properties,
     },

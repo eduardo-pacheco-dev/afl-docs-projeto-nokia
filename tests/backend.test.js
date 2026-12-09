@@ -1142,11 +1142,16 @@ test('registra e remove comentários', () => {
 
   assert.equal(comComentario.comentarios.length, 1);
   assert.equal(comComentario.comentarios[0].texto, 'Primeiro comentário');
+  assert.equal(
+    comComentario.comentarios[0].autorEmail,
+    'teste@aflengenharia.com'
+  );
   assert.ok(comComentario.comentarios[0].criadoEm);
 
   const salvo = gas.api.listarServicos()[0];
   assert.equal(salvo.comentarios.length, 1);
   assert.equal(salvo.comentarios[0].texto, 'Primeiro comentário');
+  assert.equal(salvo.comentarios[0].autorEmail, 'teste@aflengenharia.com');
 
   const atualizado = gas.api.atualizarServico(criado.id, {
     ...VALID_PAYLOAD,
@@ -1189,6 +1194,42 @@ test('remove os comentários ao excluir o serviço', () => {
     .getSheetByName('Comentarios');
 
   assert.equal(sheet.getLastRow(), 1);
+});
+
+test('lê comentários antigos sem e-mail do autor', () => {
+  const gas = createGas();
+  const criado = gas.api.criarServico(VALID_PAYLOAD);
+  gas.api.listarServicos();
+
+  const sheet = gas.internals
+    .getSpreadsheet_()
+    .getSheetByName('Comentarios');
+
+  sheet
+    .getRange(1, 1, 1, 4)
+    .setValues([['id', 'servicoId', 'texto', 'criadoEm']]);
+  sheet
+    .getRange(2, 1, 1, 4)
+    .setValues([
+      [
+        'comentario-antigo',
+        criado.id,
+        'Comentário antigo',
+        '2026-01-01T10:00:00.000Z',
+      ],
+    ]);
+
+  const servico = gas.api
+    .listarServicos()
+    .find((item) => item.id === criado.id);
+
+  assert.equal(servico.comentarios.length, 1);
+  assert.equal(servico.comentarios[0].texto, 'Comentário antigo');
+  assert.equal(servico.comentarios[0].autorEmail, '');
+  assert.equal(
+    servico.comentarios[0].criadoEm,
+    '2026-01-01T10:00:00.000Z'
+  );
 });
 
 function parseBooleanForTest(value) {

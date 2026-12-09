@@ -162,10 +162,15 @@ export default function CommentsSection({ service, onUpdated }) {
           {comentarios.map((comentario) => (
             <li className="comment-item" key={comentario.id}>
               <div className="comment-item__body">
+                <div className="comment-item__header">
+                  <span className="comment-item__author">
+                    {comentario.autorEmail || 'Autor não identificado'}
+                  </span>
+                  <span className="comment-item__meta">
+                    {formatDateTime(comentario.criadoEm)}
+                  </span>
+                </div>
                 <p className="comment-item__text">{comentario.texto}</p>
-                <span className="comment-item__meta">
-                  {formatDateTime(comentario.criadoEm)}
-                </span>
               </div>
               <IconButton
                 label="Remover comentário"

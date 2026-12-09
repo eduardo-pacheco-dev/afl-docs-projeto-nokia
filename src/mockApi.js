@@ -6,6 +6,7 @@ const CONFIG_KEY = 'gestao-servicos:config:v1';
 const LATENCY = 250;
 const MOCK_ANEXO_MAX_BYTES = 2 * 1024 * 1024;
 const TIPOS_ANEXO = ['TSSR', 'DOC-D', 'DWG'];
+const MOCK_USER_EMAIL = 'dev@local';
 
 function delay(value) {
   return new Promise((resolve) => {
@@ -834,6 +835,7 @@ export const mockApi = {
     const comentario = {
       id: createId(),
       texto,
+      autorEmail: MOCK_USER_EMAIL,
       criadoEm: agora,
     };
     const updated = {

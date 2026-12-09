@@ -37,7 +37,13 @@ const ANEXOS_HEADERS = [
   'mimeType',
   'criadoEm',
 ];
-const COMENTARIOS_HEADERS = ['id', 'servicoId', 'texto', 'criadoEm'];
+const COMENTARIOS_HEADERS = [
+  'id',
+  'servicoId',
+  'texto',
+  'criadoEm',
+  'autorEmail',
+];
 
 const CONFIG_HEADERS = ['tipo', 'valor', 'ordem', 'requerAnexo', 'itemId'];
 
@@ -790,6 +796,7 @@ function adicionarComentario(servicoId, payload) {
       id: Utilities.getUuid(),
       servicoId: serviceId,
       texto,
+      autorEmail: obterEmailUsuario_(),
       criadoEm: agora,
     };
     const comentariosSheet = getAuxSheet_(
@@ -879,6 +886,21 @@ function removerComentario(servicoId, comentarioId) {
     return obterServicoComRelacionados_(updated);
   } finally {
     lock.releaseLock();
+  }
+}
+
+/**
+ * Retorna o e-mail do usuário que está executando o script.
+ *
+ * @return {string}
+ */
+function obterEmailUsuario_() {
+  try {
+    const email = Session.getActiveUser().getEmail();
+
+    return String(email || '').trim();
+  } catch (error) {
+    return '';
   }
 }
 
@@ -2101,6 +2123,7 @@ function lerComentariosPorServico_() {
     map[servicoId].push({
       id: row.id,
       texto: row.texto,
+      autorEmail: row.autorEmail || '',
       criadoEm: row.criadoEm,
     });
   });
