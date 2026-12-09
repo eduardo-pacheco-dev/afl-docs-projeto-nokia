@@ -12,6 +12,7 @@ const CONFIG_SHEET_NAME = 'Configuracoes';
 const CHECKLIST_SHEET_NAME = 'Checklist';
 const REJEICOES_SHEET_NAME = 'Rejeicoes';
 const ANEXOS_SHEET_NAME = 'Anexos';
+const COMENTARIOS_SHEET_NAME = 'Comentarios';
 const PROP_SPREADSHEET_ID = 'GESTAO_SERVICOS_SPREADSHEET_ID';
 const PROP_TEST_SPREADSHEET_ID = 'GESTAO_SERVICOS_TEST_SPREADSHEET_ID';
 
@@ -36,6 +37,7 @@ const ANEXOS_HEADERS = [
   'mimeType',
   'criadoEm',
 ];
+const COMENTARIOS_HEADERS = ['id', 'servicoId', 'texto', 'criadoEm'];
 
 const CONFIG_HEADERS = ['tipo', 'valor', 'ordem', 'requerAnexo', 'itemId'];
 
@@ -222,7 +224,13 @@ function criarServico(payload) {
     sheet.appendRow(serviceToRow_(service));
     appendChecklistRows_(service.id, checklist);
 
-    return { ...service, anexos: [], checklist, rejeicoes: [] };
+    return {
+      ...service,
+      anexos: [],
+      checklist,
+      rejeicoes: [],
+      comentarios: [],
+    };
   } finally {
     lock.releaseLock();
   }
@@ -723,6 +731,140 @@ function alterarRejeicao_(servicoId, rejeicaoId, changes) {
 
     if (!alterado) {
       throw new Error('Rejeição não encontrada. Atualize a página e tente novamente.');
+    }
+
+    const updated = {
+      ...existing,
+      atualizadoEm: new Date().toISOString(),
+    };
+
+    sheet
+      .getRange(rowIndex, 1, 1, HEADERS.length)
+      .setValues([serviceToRow_(updated)]);
+
+    return obterServicoComRelacionados_(updated);
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/**
+ * Adiciona um comentário a um serviço.
+ *
+ * @param {string} servicoId
+ * @param {{ texto: string }} payload
+ * @return {Object} Serviço atualizado.
+ */
+function adicionarComentario(servicoId, payload) {
+  const serviceId = String(servicoId || '').trim();
+
+  if (!serviceId) {
+    throw new Error('Serviço não informado.');
+  }
+  if (!payload || typeof payload !== 'object') {
+    throw new Error('Comentário inválido.');
+  }
+
+  const texto = normalizeText_(payload.texto).slice(0, 1000);
+
+  if (!texto) {
+    throw new Error('Informe o comentário.');
+  }
+
+  const lock = LockService.getScriptLock();
+
+  lock.waitLock(10000);
+  try {
+    const sheet = getSheet_();
+    const rowIndex = findRowIndex_(sheet, serviceId);
+
+    if (rowIndex === -1) {
+      throw new Error('Serviço não encontrado. Atualize a página e tente novamente.');
+    }
+
+    const existing = rowToService_(
+      sheet.getRange(rowIndex, 1, 1, HEADERS.length).getValues()[0]
+    );
+    const agora = new Date().toISOString();
+    const comentario = {
+      id: Utilities.getUuid(),
+      servicoId: serviceId,
+      texto,
+      criadoEm: agora,
+    };
+    const comentariosSheet = getAuxSheet_(
+      COMENTARIOS_SHEET_NAME,
+      COMENTARIOS_HEADERS
+    );
+
+    appendAuxRows_(
+      comentariosSheet,
+      [COMENTARIOS_HEADERS.map((header) => comentario[header])]
+    );
+
+    const updated = {
+      ...existing,
+      atualizadoEm: agora,
+    };
+
+    sheet
+      .getRange(rowIndex, 1, 1, HEADERS.length)
+      .setValues([serviceToRow_(updated)]);
+
+    return obterServicoComRelacionados_(updated);
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/**
+ * Remove um comentário de um serviço.
+ *
+ * @param {string} servicoId
+ * @param {string} comentarioId
+ * @return {Object} Serviço atualizado.
+ */
+function removerComentario(servicoId, comentarioId) {
+  const serviceId = String(servicoId || '').trim();
+  const itemId = String(comentarioId || '').trim();
+
+  if (!serviceId) {
+    throw new Error('Serviço não informado.');
+  }
+  if (!itemId) {
+    throw new Error('Comentário não informado.');
+  }
+
+  const lock = LockService.getScriptLock();
+
+  lock.waitLock(10000);
+  try {
+    const sheet = getSheet_();
+    const rowIndex = findRowIndex_(sheet, serviceId);
+
+    if (rowIndex === -1) {
+      throw new Error('Serviço não encontrado. Atualize a página e tente novamente.');
+    }
+
+    const existing = rowToService_(
+      sheet.getRange(rowIndex, 1, 1, HEADERS.length).getValues()[0]
+    );
+    const comentariosSheet = getAuxSheet_(
+      COMENTARIOS_SHEET_NAME,
+      COMENTARIOS_HEADERS
+    );
+    const idColuna = COMENTARIOS_HEADERS.indexOf('id');
+    const servicoColuna = COMENTARIOS_HEADERS.indexOf('servicoId');
+    const removido = deleteAuxRowsWhere_(
+      comentariosSheet,
+      COMENTARIOS_HEADERS,
+      (row) =>
+        String(row[idColuna] || '').trim() === itemId &&
+        String(row[servicoColuna] || '').trim() === serviceId
+    );
+
+    if (!removido) {
+      throw new Error('Comentário não encontrado. Atualize a página e tente novamente.');
     }
 
     const updated = {
@@ -1797,6 +1939,11 @@ function removerRelacionados_(servicoId) {
   deleteAuxRowsByService_(ANEXOS_SHEET_NAME, ANEXOS_HEADERS, servicoId);
   deleteAuxRowsByService_(CHECKLIST_SHEET_NAME, CHECKLIST_HEADERS, servicoId);
   deleteAuxRowsByService_(REJEICOES_SHEET_NAME, REJEICOES_HEADERS, servicoId);
+  deleteAuxRowsByService_(
+    COMENTARIOS_SHEET_NAME,
+    COMENTARIOS_HEADERS,
+    servicoId
+  );
 }
 
 /**
@@ -1936,7 +2083,33 @@ function lerAnexosPorServico_() {
 }
 
 /**
- * Acrescenta anexos, checklist e rejeições às linhas de serviços.
+ * @return {Object<string, Object[]>}
+ */
+function lerComentariosPorServico_() {
+  const sheet = getAuxSheet_(COMENTARIOS_SHEET_NAME, COMENTARIOS_HEADERS);
+  const map = {};
+
+  lerAuxRows_(sheet, COMENTARIOS_HEADERS).forEach((row) => {
+    const servicoId = row.servicoId;
+
+    if (!servicoId) {
+      return;
+    }
+    if (!map[servicoId]) {
+      map[servicoId] = [];
+    }
+    map[servicoId].push({
+      id: row.id,
+      texto: row.texto,
+      criadoEm: row.criadoEm,
+    });
+  });
+
+  return map;
+}
+
+/**
+ * Acrescenta anexos, checklist, rejeições e comentários às linhas de serviços.
  *
  * @param {Object[]} servicos
  * @return {Object[]}
@@ -1945,12 +2118,14 @@ function anexarRelacionados_(servicos) {
   const anexos = lerAnexosPorServico_();
   const checklists = lerChecklistPorServico_();
   const rejeicoes = lerRejeicoesPorServico_();
+  const comentarios = lerComentariosPorServico_();
 
   return servicos.map((servico) => ({
     ...servico,
     anexos: anexos[servico.id] || [],
     checklist: normalizarChecklist_(checklists[servico.id] || []),
     rejeicoes: rejeicoes[servico.id] || [],
+    comentarios: comentarios[servico.id] || [],
   }));
 }
 

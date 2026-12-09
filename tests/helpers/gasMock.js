@@ -514,7 +514,9 @@ function createGas({ withTests = false } = {}) {
         atualizarChecklist,
         adicionarRejeicao,
         resolverRejeicao,
-        removerRejeicao
+        removerRejeicao,
+        adicionarComentario,
+        removerComentario
       };
       globalThis.__internals = {
         getSheet_,

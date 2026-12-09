@@ -542,6 +542,7 @@ export const mockApi = {
       anexos: [],
       checklist: defaultChecklist(config),
       rejeicoes: [],
+      comentarios: [],
       criadoEm: now,
       atualizadoEm: now,
     };
@@ -803,6 +804,72 @@ export const mockApi = {
     const updated = {
       ...service,
       rejeicoes: restantes,
+      atualizadoEm: new Date().toISOString(),
+    };
+
+    services[index] = updated;
+    write(services);
+    return delay(updated);
+  },
+
+  async adicionarComentario(servicoId, payload) {
+    const texto = String((payload && payload.texto) || '').trim().slice(0, 1000);
+
+    if (!texto) {
+      throw new Error('Informe o comentário.');
+    }
+
+    const services = read();
+    const index = services.findIndex((service) => service.id === servicoId);
+
+    if (index === -1) {
+      throw new Error('Serviço não encontrado. Atualize a página e tente novamente.');
+    }
+
+    const service = services[index];
+    const agora = new Date().toISOString();
+    const comentarios = Array.isArray(service.comentarios)
+      ? service.comentarios.slice()
+      : [];
+    const comentario = {
+      id: createId(),
+      texto,
+      criadoEm: agora,
+    };
+    const updated = {
+      ...service,
+      comentarios: comentarios.concat(comentario),
+      atualizadoEm: agora,
+    };
+
+    services[index] = updated;
+    write(services);
+    return delay(updated);
+  },
+
+  async removerComentario(servicoId, comentarioId) {
+    const services = read();
+    const index = services.findIndex((service) => service.id === servicoId);
+
+    if (index === -1) {
+      throw new Error('Serviço não encontrado. Atualize a página e tente novamente.');
+    }
+
+    const service = services[index];
+    const comentarios = Array.isArray(service.comentarios)
+      ? service.comentarios
+      : [];
+    const restantes = comentarios.filter(
+      (item) => item.id !== comentarioId
+    );
+
+    if (restantes.length === comentarios.length) {
+      throw new Error('Comentário não encontrado. Atualize a página e tente novamente.');
+    }
+
+    const updated = {
+      ...service,
+      comentarios: restantes,
       atualizadoEm: new Date().toISOString(),
     };
 

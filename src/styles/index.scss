@@ -787,6 +787,65 @@ body {
   align-items: center;
 }
 
+.comments-feedback {
+  margin-block-end: spacing.$spacing-04;
+}
+
+.comments-form {
+  display: flex;
+  flex-direction: column;
+  gap: spacing.$spacing-03;
+  margin-block-end: spacing.$spacing-05;
+}
+
+.comments-form__actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.comments-empty {
+  @include type.type-style('body-compact-01');
+
+  margin: 0;
+  color: colors.$gray-70;
+}
+
+.comments-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  border-block-start: 1px solid colors.$gray-20;
+  list-style: none;
+}
+
+.comment-item {
+  display: flex;
+  align-items: flex-start;
+  gap: spacing.$spacing-03;
+  padding-block: spacing.$spacing-04;
+  border-block-end: 1px solid colors.$gray-20;
+}
+
+.comment-item__body {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+
+.comment-item__text {
+  @include type.type-style('body-compact-01');
+
+  margin: 0 0 0.25rem;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.comment-item__meta {
+  @include type.type-style('label-01');
+
+  color: colors.$gray-70;
+}
+
 .attachments-description {
   @include type.type-style('body-01');
 

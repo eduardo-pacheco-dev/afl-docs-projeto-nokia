@@ -1130,6 +1130,67 @@ test('remove tarefas do checklist ao salvar a configuração', () => {
   assert.equal(checklistSheet.getLastRow(), 3);
 });
 
+test('registra e remove comentários', () => {
+  const gas = createGas();
+  const criado = gas.api.criarServico(VALID_PAYLOAD);
+
+  assert.equal(criado.comentarios.length, 0);
+
+  const comComentario = gas.api.adicionarComentario(criado.id, {
+    texto: '  Primeiro comentário  ',
+  });
+
+  assert.equal(comComentario.comentarios.length, 1);
+  assert.equal(comComentario.comentarios[0].texto, 'Primeiro comentário');
+  assert.ok(comComentario.comentarios[0].criadoEm);
+
+  const salvo = gas.api.listarServicos()[0];
+  assert.equal(salvo.comentarios.length, 1);
+  assert.equal(salvo.comentarios[0].texto, 'Primeiro comentário');
+
+  const atualizado = gas.api.atualizarServico(criado.id, {
+    ...VALID_PAYLOAD,
+    nome: 'Serviço com comentários',
+  });
+
+  assert.equal(atualizado.comentarios.length, 1);
+
+  const removido = gas.api.removerComentario(
+    criado.id,
+    comComentario.comentarios[0].id
+  );
+
+  assert.equal(removido.comentarios.length, 0);
+});
+
+test('rejeita comentário vazio ou inexistente', () => {
+  const gas = createGas();
+  const criado = gas.api.criarServico(VALID_PAYLOAD);
+
+  expectThrows(
+    () => gas.api.adicionarComentario(criado.id, { texto: '   ' }),
+    /Informe o comentário/
+  );
+  expectThrows(
+    () => gas.api.removerComentario(criado.id, 'nao-existe'),
+    /Comentário não encontrado/
+  );
+});
+
+test('remove os comentários ao excluir o serviço', () => {
+  const gas = createGas();
+  const criado = gas.api.criarServico(VALID_PAYLOAD);
+
+  gas.api.adicionarComentario(criado.id, { texto: 'Comentário' });
+  gas.api.excluirServico(criado.id);
+
+  const sheet = gas.internals
+    .getSpreadsheet_()
+    .getSheetByName('Comentarios');
+
+  assert.equal(sheet.getLastRow(), 1);
+});
+
 function parseBooleanForTest(value) {
   return value === true || value === 'true' || value === 'TRUE';
 }

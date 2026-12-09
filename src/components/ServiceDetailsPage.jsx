@@ -29,6 +29,7 @@ import {
 import { formatCoordinateDMS, formatDateTime } from '../utils.js';
 import AttachmentsSection from './AttachmentsSection.jsx';
 import ChecklistSection from './ChecklistSection.jsx';
+import CommentsSection from './CommentsSection.jsx';
 import RejectionsSection from './RejectionsSection.jsx';
 
 function HeaderMetaItem({ label, value }) {
@@ -314,6 +315,11 @@ export default function ServiceDetailsPage({
                 </DetailsCard>
 
                 <RejectionsSection
+                  service={service}
+                  onUpdated={onServiceUpdated}
+                />
+
+                <CommentsSection
                   service={service}
                   onUpdated={onServiceUpdated}
                 />

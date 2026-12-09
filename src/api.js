@@ -96,4 +96,16 @@ export const api = {
       ? callAppsScript('removerRejeicao', servicoId, rejeicaoId)
       : mockApi.removerRejeicao(servicoId, rejeicaoId);
   },
+
+  adicionarComentario(servicoId, payload) {
+    return isAppsScript
+      ? callAppsScript('adicionarComentario', servicoId, payload)
+      : mockApi.adicionarComentario(servicoId, payload);
+  },
+
+  removerComentario(servicoId, comentarioId) {
+    return isAppsScript
+      ? callAppsScript('removerComentario', servicoId, comentarioId)
+      : mockApi.removerComentario(servicoId, comentarioId);
+  },
 };
