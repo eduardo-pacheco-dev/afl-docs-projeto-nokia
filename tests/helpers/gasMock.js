@@ -107,6 +107,15 @@ class FakeSheet {
   }
 
   getRange(row, col, numRows = 1, numCols = 1) {
+    if (
+      row < 1 ||
+      col < 1 ||
+      row + numRows - 1 > this.maxRows ||
+      col + numCols - 1 > this.maxColumns
+    ) {
+      throw new Error('Essas colunas estão fora dos limites.');
+    }
+
     return new FakeRange(this, row, col, numRows, numCols);
   }
 
@@ -152,14 +161,30 @@ class FakeSheet {
         line.splice(columnNumber - 1, 1);
       }
     });
+    this.maxColumns = Math.max(1, this.maxColumns - 1);
   }
 
   insertColumnAfter(afterPosition) {
+    if (afterPosition > this.maxColumns) {
+      throw new Error('Essas colunas estão fora dos limites.');
+    }
+
     this.data.forEach((line) => {
       if (line) {
         line.splice(afterPosition, 0, '');
       }
     });
+    this.maxColumns += 1;
+  }
+
+  insertColumnsAfter(afterPosition, howMany) {
+    if (afterPosition > this.maxColumns) {
+      throw new Error('Essas colunas estão fora dos limites.');
+    }
+
+    for (let index = 0; index < howMany; index += 1) {
+      this.insertColumnAfter(afterPosition + index);
+    }
   }
 
   hideColumns() {
@@ -274,8 +299,149 @@ class FakeProperties {
   }
 }
 
+class FakeFile {
+  constructor(id, name, blob) {
+    this.id = id;
+    this.name = name;
+    this.bytes = blob ? blob.getBytes() : [];
+    this.mimeType = blob ? blob.mimeType : 'application/octet-stream';
+    this.trashed = false;
+    this.sharing = null;
+  }
+
+  getId() {
+    return this.id;
+  }
+
+  getName() {
+    return this.name;
+  }
+
+  getUrl() {
+    return `https://drive.google.com/file/d/${this.id}/view`;
+  }
+
+  getBytes() {
+    return this.bytes;
+  }
+
+  setTrashed(value) {
+    this.trashed = Boolean(value);
+    return this;
+  }
+
+  setSharing(access, permission) {
+    this.sharing = { access, permission };
+    return this;
+  }
+}
+
+class FakeIterator {
+  constructor(items) {
+    this.items = items || [];
+    this.index = 0;
+  }
+
+  hasNext() {
+    return this.index < this.items.length;
+  }
+
+  next() {
+    if (!this.hasNext()) {
+      throw new Error('Não há mais itens.');
+    }
+    const item = this.items[this.index];
+    this.index += 1;
+    return item;
+  }
+}
+
+class FakeFolder {
+  constructor(drive, name) {
+    this.drive = drive;
+    this.name = name;
+    this.files = [];
+    this.folders = [];
+  }
+
+  getName() {
+    return this.name;
+  }
+
+  createFile(blob) {
+    return this.drive.createFile(this, blob);
+  }
+
+  createFolder(name) {
+    const folder = new FakeFolder(this.drive, name);
+    this.folders.push(folder);
+    return folder;
+  }
+
+  getFolders() {
+    return new FakeIterator(this.folders.slice());
+  }
+
+  getFiles() {
+    return new FakeIterator(this.files.slice());
+  }
+
+  setTrashed(value) {
+    this.trashed = Boolean(value);
+    return this;
+  }
+}
+
+class FakeDriveApp {
+  constructor() {
+    this.rootFolders = [];
+    this.files = new Map();
+    this.fileSeq = 0;
+  }
+
+  getFoldersByName(name) {
+    return new FakeIterator(
+      this.rootFolders.filter((folder) => folder.getName() === name)
+    );
+  }
+
+  createFolder(name) {
+    const folder = new FakeFolder(this, name);
+    this.rootFolders.push(folder);
+    return folder;
+  }
+
+  createFile(folder, blob) {
+    this.fileSeq += 1;
+    const file = new FakeFile(
+      `arquivo-${this.fileSeq}`,
+      blob.name || `arquivo-${this.fileSeq}`,
+      blob
+    );
+    folder.files.push(file);
+    this.files.set(file.getId(), file);
+    return file;
+  }
+
+  getFileById(id) {
+    const file = this.files.get(String(id));
+
+    if (!file) {
+      throw new Error(`Arquivo não encontrado: ${id}`);
+    }
+
+    return file;
+  }
+}
+
 function createGas({ withTests = false } = {}) {
   const spreadsheetApp = new FakeSpreadsheetApp();
+  const driveApp = new FakeDriveApp();
+  driveApp.Access = {
+    ANYONE_WITH_LINK: 'ANYONE_WITH_LINK',
+    DOMAIN_WITH_LINK: 'DOMAIN_WITH_LINK',
+  };
+  driveApp.Permission = { VIEW: 'VIEW', EDIT: 'EDIT' };
   const properties = new FakeProperties();
   const logs = [];
   let uuid = 0;
@@ -287,6 +453,7 @@ function createGas({ withTests = false } = {}) {
       warn() {},
     },
     SpreadsheetApp: spreadsheetApp,
+    DriveApp: driveApp,
     PropertiesService: {
       getScriptProperties: () => properties,
     },
@@ -295,6 +462,13 @@ function createGas({ withTests = false } = {}) {
         uuid += 1;
         return `00000000-0000-4000-8000-${String(uuid).padStart(12, '0')}`;
       },
+      base64Decode: (value) =>
+        Uint8Array.from(Buffer.from(String(value), 'base64')),
+      newBlob: (bytes, mimeType, name) => ({
+        mimeType: mimeType || 'application/octet-stream',
+        name: name || '',
+        getBytes: () => Array.from(bytes),
+      }),
     },
     LockService: {
       getScriptLock: () => ({
@@ -334,7 +508,13 @@ function createGas({ withTests = false } = {}) {
         salvarConfiguracoes,
         criarServico,
         atualizarServico,
-        excluirServico
+        excluirServico,
+        anexarArquivo,
+        removerAnexo,
+        atualizarChecklist,
+        adicionarRejeicao,
+        resolverRejeicao,
+        removerRejeicao
       };
       globalThis.__internals = {
         getSheet_,
@@ -368,6 +548,7 @@ function createGas({ withTests = false } = {}) {
     internals: context.__internals,
     testApi: context.__testApi,
     spreadsheetApp,
+    driveApp,
     properties,
     logs,
   };

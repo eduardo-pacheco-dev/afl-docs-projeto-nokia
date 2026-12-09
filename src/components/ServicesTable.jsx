@@ -6,6 +6,7 @@ import {
   DataTableSkeleton,
   IconButton,
   IconSwitch,
+  Link,
   Pagination,
   Search,
   Select,
@@ -34,7 +35,7 @@ import { formatDate, normalizeSearch } from '../utils.js';
 
 const HEADERS = [
   { key: 'nome', header: 'Serviço' },
-  { key: 'categoria', header: 'Categoria' },
+  { key: 'categoria', header: 'Categoria / Projeto' },
   { key: 'responsaveis', header: 'Responsáveis' },
   { key: 'status', header: 'Status' },
   { key: 'criticidade', header: 'Criticidade' },
@@ -90,6 +91,19 @@ function ServiceResponsibles({ service }) {
       <span className="service-responsibles__secondary">
         Técnico: {data.responsavelTecnico || '—'} · Analista:{' '}
         {data.responsavelAnalista || '—'}
+      </span>
+    </div>
+  );
+}
+
+function ServiceClassification({ service }) {
+  const data = service || {};
+
+  return (
+    <div className="service-classification">
+      <span>{data.categoria || '—'}</span>
+      <span className="service-classification__project">
+        Projeto: {data.projeto || '—'}
       </span>
     </div>
   );
@@ -174,6 +188,7 @@ export default function ServicesTable({
           service.nome,
           service.descricao,
           service.categoria,
+          service.projeto,
           service.responsavel,
           service.responsavelTecnico,
           service.responsavelAnalista,
@@ -356,9 +371,22 @@ export default function ServicesTable({
                           if (cell.info.header === 'nome') {
                             return (
                               <TableCell key={cell.id}>
-                                <span className="service-name">
+                                <Link
+                                  className="service-name"
+                                  href={`#/servicos/${encodeURIComponent(
+                                    service?.id || ''
+                                  )}`}
+                                >
                                   {cell.value}
-                                </span>
+                                </Link>
+                              </TableCell>
+                            );
+                          }
+
+                          if (cell.info.header === 'categoria') {
+                            return (
+                              <TableCell key={cell.id}>
+                                <ServiceClassification service={service} />
                               </TableCell>
                             );
                           }
@@ -478,7 +506,11 @@ export default function ServicesTable({
           {paginatedServices.map((service) => (
             <Tile key={service.id} className="service-card">
               <div className="service-card__header">
-                <h3 className="service-card__title">{service.nome}</h3>
+                <h3 className="service-card__title">
+                  <Link href={`#/servicos/${encodeURIComponent(service.id)}`}>
+                    {service.nome}
+                  </Link>
+                </h3>
                 <div className="service-card__actions">
                   <IconButton
                     label={`Editar ${service.nome}`}
@@ -524,6 +556,10 @@ export default function ServicesTable({
                 <div>
                   <span className="service-card__label">Categoria</span>
                   <span>{service.categoria || '—'}</span>
+                </div>
+                <div>
+                  <span className="service-card__label">Projeto</span>
+                  <span>{service.projeto || '—'}</span>
                 </div>
                 <div>
                   <span className="service-card__label">Atualizado em</span>

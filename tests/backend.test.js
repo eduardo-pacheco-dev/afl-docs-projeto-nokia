@@ -262,6 +262,220 @@ test('persiste Site Id, End Id, ID Detentora e Detentora', () => {
   assert.equal(salvo.detentora, 'Detentora QA');
 });
 
+test('persiste as coordenadas do site normalizadas', () => {
+  const gas = createGas();
+
+  const criado = gas.api.criarServico({
+    ...VALID_PAYLOAD,
+    latitude: ' -23,5505 ',
+    longitude: ' -46.6333 ',
+  });
+
+  assert.equal(criado.latitude, '-23.5505');
+  assert.equal(criado.longitude, '-46.6333');
+
+  const salvo = gas.api.listarServicos()[0];
+  assert.equal(salvo.latitude, '-23.5505');
+  assert.equal(salvo.longitude, '-46.6333');
+
+  const atualizado = gas.api.atualizarServico(criado.id, {
+    ...VALID_PAYLOAD,
+    latitude: '-22.9',
+    longitude: '-43.2',
+  });
+
+  assert.equal(atualizado.latitude, '-22.9');
+  assert.equal(atualizado.longitude, '-43.2');
+});
+
+test('aceita coordenadas em graus e converte para decimal', () => {
+  const gas = createGas();
+
+  const criado = gas.api.criarServico({
+    ...VALID_PAYLOAD,
+    latitude: '23°33\'01.8"S',
+    longitude: '46°38\'00"W',
+  });
+
+  assert.equal(criado.latitude, '-23.5505');
+  assert.equal(criado.longitude, '-46.63333333');
+
+  const espacado = gas.api.criarServico({
+    ...VALID_PAYLOAD,
+    nome: 'Coordenada em graus sem símbolo',
+    latitude: '23 33 01.8 S',
+    longitude: '46 38 00 W',
+  });
+
+  assert.equal(espacado.latitude, '-23.5505');
+  assert.equal(espacado.longitude, '-46.63333333');
+
+  expectThrows(
+    () =>
+      gas.api.criarServico({
+        ...VALID_PAYLOAD,
+        latitude: '23°60\'00"S',
+        longitude: '46°38\'00"W',
+      }),
+    /latitude válida/
+  );
+  expectThrows(
+    () =>
+      gas.api.criarServico({
+        ...VALID_PAYLOAD,
+        latitude: '23°33\'01.8"W',
+        longitude: '46°38\'00"W',
+      }),
+    /latitude válida/
+  );
+});
+
+test('cria o checklist padrão e persiste as marcações', () => {
+  const gas = createGas();
+  const criado = gas.api.criarServico(VALID_PAYLOAD);
+
+  assert.equal(
+    criado.checklist.map((item) => `${item.id}:${item.concluido}`).join('|'),
+    'MOS:false|INSTALACAO:false|RFA:false'
+  );
+
+  const comMos = gas.api.atualizarChecklist(criado.id, 'MOS', true);
+
+  assert.equal(comMos.checklist[0].concluido, true);
+  assert.ok(comMos.checklist[0].concluidoEm);
+
+  const salvo = gas.api.listarServicos()[0];
+  assert.equal(salvo.checklist[0].concluido, true);
+  assert.ok(salvo.checklist[0].concluidoEm);
+
+  const atualizado = gas.api.atualizarServico(criado.id, {
+    ...VALID_PAYLOAD,
+    nome: 'Serviço com checklist',
+  });
+
+  assert.equal(atualizado.nome, 'Serviço com checklist');
+  assert.equal(atualizado.checklist[0].concluido, true);
+
+  const semMos = gas.api.atualizarChecklist(criado.id, 'mos', false);
+
+  assert.equal(semMos.checklist[0].concluido, false);
+  assert.equal(semMos.checklist[0].concluidoEm, '');
+});
+
+test('rejeita tarefa de checklist inválida', () => {
+  const gas = createGas();
+  const criado = gas.api.criarServico(VALID_PAYLOAD);
+
+  expectThrows(
+    () => gas.api.atualizarChecklist(criado.id, 'ENTREGA', true),
+    /Tarefa de checklist inválida/
+  );
+  expectThrows(
+    () => gas.api.atualizarChecklist('nao-existe', 'MOS', true),
+    /não encontrado/
+  );
+});
+
+test('registra, resolve e remove rejeições', () => {
+  const gas = createGas();
+  const criado = gas.api.criarServico(VALID_PAYLOAD);
+
+  assert.equal(criado.rejeicoes.length, 0);
+
+  const comRejeicao = gas.api.adicionarRejeicao(criado.id, {
+    motivo: '  Documentação pendente  ',
+    prazo: '2026-12-20',
+    retornoCampo: true,
+  });
+
+  assert.equal(comRejeicao.rejeicoes.length, 1);
+  const rejeicao = comRejeicao.rejeicoes[0];
+  assert.equal(rejeicao.motivo, 'Documentação pendente');
+  assert.equal(rejeicao.prazo, '2026-12-20');
+  assert.equal(rejeicao.retornoCampo, true);
+  assert.equal(rejeicao.status, 'Pendente');
+  assert.equal(rejeicao.resolvidoEm, '');
+
+  const salvo = gas.api.listarServicos()[0];
+  assert.equal(salvo.rejeicoes.length, 1);
+  assert.equal(salvo.rejeicoes[0].motivo, 'Documentação pendente');
+  assert.equal(salvo.rejeicoes[0].retornoCampo, true);
+
+  const atualizado = gas.api.atualizarServico(criado.id, {
+    ...VALID_PAYLOAD,
+    nome: 'Serviço com rejeição',
+  });
+
+  assert.equal(atualizado.nome, 'Serviço com rejeição');
+  assert.equal(atualizado.rejeicoes.length, 1);
+
+  const resolvido = gas.api.resolverRejeicao(criado.id, rejeicao.id);
+
+  assert.equal(resolvido.rejeicoes[0].status, 'Resolvida');
+  assert.ok(resolvido.rejeicoes[0].resolvidoEm);
+
+  const removido = gas.api.removerRejeicao(criado.id, rejeicao.id);
+
+  assert.equal(removido.rejeicoes.length, 0);
+});
+
+test('rejeita rejeição sem motivo ou com prazo inválido', () => {
+  const gas = createGas();
+  const criado = gas.api.criarServico(VALID_PAYLOAD);
+
+  expectThrows(
+    () =>
+      gas.api.adicionarRejeicao(criado.id, {
+        motivo: '   ',
+        prazo: '2026-12-20',
+      }),
+    /motivo da rejeição/
+  );
+  expectThrows(
+    () =>
+      gas.api.adicionarRejeicao(criado.id, {
+        motivo: 'Documento',
+        prazo: '',
+      }),
+    /prazo de resolução/
+  );
+  expectThrows(
+    () =>
+      gas.api.adicionarRejeicao(criado.id, {
+        motivo: 'Documento',
+        prazo: '2026-02-30',
+      }),
+    /prazo de resolução/
+  );
+  expectThrows(
+    () => gas.api.resolverRejeicao(criado.id, 'nao-existe'),
+    /Rejeição não encontrada/
+  );
+});
+
+test('rejeita coordenadas inválidas ou incompletas', () => {
+  const gas = createGas();
+
+  expectThrows(
+    () => gas.api.criarServico({ ...VALID_PAYLOAD, latitude: '91', longitude: '0' }),
+    /latitude válida/
+  );
+  expectThrows(
+    () =>
+      gas.api.criarServico({ ...VALID_PAYLOAD, latitude: '0', longitude: '181' }),
+    /longitude válida/
+  );
+  expectThrows(
+    () =>
+      gas.api.criarServico({ ...VALID_PAYLOAD, latitude: 'abc', longitude: '0' }),
+    /latitude válida/
+  );
+  expectThrows(
+    () => gas.api.criarServico({ ...VALID_PAYLOAD, latitude: '-23.5' }),
+    /juntas/
+  );
+});
+
 test('rejeita dados inválidos', () => {
   const gas = createGas();
 
@@ -361,6 +575,7 @@ test('retorna as configurações padrão', () => {
     'Ativo|Em manutenção|Em desenvolvimento|Inativo'
   );
   assert.equal(config.criticidades.join('|'), 'Alta|Média|Baixa');
+  assert.equal(config.projetos.length, 0);
   assert.equal(config.responsaveis.length, 0);
   assert.equal(config.responsaveisTecnicos.length, 0);
   assert.equal(config.responsaveisAnalistas.length, 0);
@@ -373,9 +588,11 @@ test('salva configurações e permite usar as novas opções', () => {
     categorias: ['Nova categoria'],
     status: ['Novo status'],
     criticidades: ['Nova criticidade'],
+    projetos: ['Projeto A'],
   });
 
   assert.equal(saved.categorias.join('|'), 'Nova categoria');
+  assert.equal(saved.projetos.join('|'), 'Projeto A');
   assert.equal(saved.status.join('|'), 'Novo status');
   assert.equal(saved.criticidades.join('|'), 'Nova criticidade');
 
@@ -384,11 +601,22 @@ test('salva configurações e permite usar as novas opções', () => {
     categoria: 'Nova categoria',
     status: 'Novo status',
     criticidade: 'Nova criticidade',
+    projeto: 'Projeto A',
   });
 
   assert.equal(criado.categoria, 'Nova categoria');
   assert.equal(criado.status, 'Novo status');
   assert.equal(criado.criticidade, 'Nova criticidade');
+  assert.equal(criado.projeto, 'Projeto A');
+});
+
+test('rejeita projeto não configurado', () => {
+  const gas = createGas();
+
+  expectThrows(
+    () => gas.api.criarServico({ ...VALID_PAYLOAD, projeto: 'Inexistente' }),
+    /projeto/
+  );
 });
 
 test('preserva a ordem de status e criticidades', () => {
@@ -518,8 +746,8 @@ test('executa a suíte de integração no ambiente de teste sem tocar na produç
     0,
     JSON.stringify(resultado.resultados, null, 2)
   );
-  assert.equal(resultado.total, 17);
-  assert.equal(resultado.sucesso, 17);
+  assert.equal(resultado.total, 21);
+  assert.equal(resultado.sucesso, 21);
 
   const producao = gas.api.listarServicos();
   assert.equal(producao.length, 1);
@@ -541,4 +769,106 @@ test('limpa os dados do ambiente de teste', () => {
   assert.equal(resultado.id, ambiente.id);
   assert.equal(resultado.removidos, 1);
   assert.equal(gas.testApi.obterStatusAmbienteTeste().servicos, 0);
+});
+
+test('anexa arquivos e persiste os metadados na planilha', () => {
+  const gas = createGas();
+  const criado = gas.api.criarServico(VALID_PAYLOAD);
+  const conteudo = Buffer.from('conteúdo do anexo');
+  const base64 = conteudo.toString('base64');
+
+  const comTssr = gas.api.anexarArquivo(criado.id, 'TSSR', {
+    nome: 'relatorio-tssr.pdf',
+    mimeType: 'application/pdf',
+    base64,
+  });
+
+  assert.equal(comTssr.anexos.length, 1);
+  assert.equal(comTssr.anexos[0].tipo, 'TSSR');
+  assert.equal(comTssr.anexos[0].nome, 'relatorio-tssr.pdf');
+  assert.equal(comTssr.anexos[0].tamanho, conteudo.length);
+  assert.match(comTssr.anexos[0].url, /^https:\/\/drive\.google\.com\//);
+  assert.equal(
+    gas.driveApp.files.get(comTssr.anexos[0].id).sharing.access,
+    'DOMAIN_WITH_LINK'
+  );
+
+  const comDwg = gas.api.anexarArquivo(criado.id, 'dwg', {
+    nome: 'planta.dwg',
+    mimeType: 'application/acad',
+    base64,
+  });
+
+  assert.equal(comDwg.anexos.length, 2);
+  assert.equal(comDwg.anexos[1].tipo, 'DWG');
+
+  const salvo = gas.api.listarServicos().find((item) => item.id === criado.id);
+  assert.equal(salvo.anexos.length, 2);
+  assert.equal(salvo.anexos[1].nome, 'planta.dwg');
+
+  const atualizado = gas.api.atualizarServico(criado.id, {
+    ...VALID_PAYLOAD,
+    nome: 'Portal com Anexos',
+  });
+
+  assert.equal(atualizado.nome, 'Portal com Anexos');
+  assert.equal(atualizado.anexos.length, 2);
+});
+
+test('remove um anexo e envia o arquivo para a lixeira', () => {
+  const gas = createGas();
+  const criado = gas.api.criarServico(VALID_PAYLOAD);
+  const comAnexo = gas.api.anexarArquivo(criado.id, 'DOC-D', {
+    nome: 'documentacao.pdf',
+    mimeType: 'application/pdf',
+    base64: Buffer.from('x').toString('base64'),
+  });
+  const anexo = comAnexo.anexos[0];
+
+  const removido = gas.api.removerAnexo(criado.id, anexo.id);
+
+  assert.equal(removido.anexos.length, 0);
+  assert.equal(gas.driveApp.getFileById(anexo.id).trashed, true);
+  assert.equal(gas.api.listarServicos()[0].anexos.length, 0);
+});
+
+test('rejeita tipo de anexo inválido e anexo inexistente', () => {
+  const gas = createGas();
+  const criado = gas.api.criarServico(VALID_PAYLOAD);
+  const base64 = Buffer.from('x').toString('base64');
+
+  expectThrows(
+    () =>
+      gas.api.anexarArquivo(criado.id, 'PDF', {
+        nome: 'arquivo.pdf',
+        mimeType: 'application/pdf',
+        base64,
+      }),
+    /Tipo de anexo inválido/
+  );
+  expectThrows(
+    () => gas.api.removerAnexo(criado.id, 'nao-existe'),
+    /Anexo não encontrado/
+  );
+});
+
+test('exclui os anexos do Drive ao excluir o serviço', () => {
+  const gas = createGas();
+  const criado = gas.api.criarServico(VALID_PAYLOAD);
+  const comAnexo = gas.api.anexarArquivo(criado.id, 'TSSR', {
+    nome: 'relatorio.pdf',
+    mimeType: 'application/pdf',
+    base64: Buffer.from('conteudo').toString('base64'),
+  });
+  const anexo = comAnexo.anexos[0];
+
+  gas.api.excluirServico(criado.id);
+
+  assert.equal(gas.driveApp.getFileById(anexo.id).trashed, true);
+  assert.equal(gas.api.listarServicos().length, 0);
+
+  const pastas = gas.driveApp.rootFolders;
+  assert.equal(pastas.length, 1);
+  assert.equal(pastas[0].getName(), 'Gestão de Serviços - Anexos');
+  assert.equal(pastas[0].folders[0].trashed, true);
 });

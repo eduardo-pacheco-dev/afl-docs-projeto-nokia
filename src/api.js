@@ -60,4 +60,40 @@ export const api = {
       ? callAppsScript('excluirServico', id)
       : mockApi.excluir(id);
   },
+
+  anexar(servicoId, tipo, arquivo) {
+    return isAppsScript
+      ? callAppsScript('anexarArquivo', servicoId, tipo, arquivo)
+      : mockApi.anexar(servicoId, tipo, arquivo);
+  },
+
+  removerAnexo(servicoId, anexoId) {
+    return isAppsScript
+      ? callAppsScript('removerAnexo', servicoId, anexoId)
+      : mockApi.removerAnexo(servicoId, anexoId);
+  },
+
+  atualizarChecklist(servicoId, itemId, concluido) {
+    return isAppsScript
+      ? callAppsScript('atualizarChecklist', servicoId, itemId, concluido)
+      : mockApi.atualizarChecklist(servicoId, itemId, concluido);
+  },
+
+  adicionarRejeicao(servicoId, payload) {
+    return isAppsScript
+      ? callAppsScript('adicionarRejeicao', servicoId, payload)
+      : mockApi.adicionarRejeicao(servicoId, payload);
+  },
+
+  resolverRejeicao(servicoId, rejeicaoId) {
+    return isAppsScript
+      ? callAppsScript('resolverRejeicao', servicoId, rejeicaoId)
+      : mockApi.resolverRejeicao(servicoId, rejeicaoId);
+  },
+
+  removerRejeicao(servicoId, rejeicaoId) {
+    return isAppsScript
+      ? callAppsScript('removerRejeicao', servicoId, rejeicaoId)
+      : mockApi.removerRejeicao(servicoId, rejeicaoId);
+  },
 };

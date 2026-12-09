@@ -1,8 +1,11 @@
-import { DEFAULT_CONFIG, EMPTY_SERVICE } from './constants.js';
+import { CHECKLIST_ITEMS, DEFAULT_CONFIG, EMPTY_SERVICE } from './constants.js';
+import { parseCoordinateInput } from './utils.js';
 
 const STORAGE_KEY = 'gestao-servicos:mock:v1';
 const CONFIG_KEY = 'gestao-servicos:config:v1';
 const LATENCY = 250;
+const MOCK_ANEXO_MAX_BYTES = 2 * 1024 * 1024;
+const TIPOS_ANEXO = ['TSSR', 'DOC-D', 'DWG'];
 
 function delay(value) {
   return new Promise((resolve) => {
@@ -39,6 +42,8 @@ function seed() {
       endId: 'END-SP-1001',
       idDetentora: 'DET-001',
       detentora: 'Nokia',
+      latitude: '-23.5614',
+      longitude: '-46.6559',
     },
     {
       id: 'svc-api-sap',
@@ -61,6 +66,8 @@ function seed() {
       endId: 'END-SP-1002',
       idDetentora: 'DET-002',
       detentora: 'Nokia',
+      latitude: '-23.5505',
+      longitude: '-46.6333',
     },
     {
       id: 'svc-data-lake',
@@ -162,6 +169,7 @@ function cloneConfig(config) {
     categorias: [...config.categorias],
     status: [...config.status],
     criticidades: [...config.criticidades],
+    projetos: [...(config.projetos || [])],
     responsaveis: [...(config.responsaveis || [])],
     responsaveisTecnicos: [...(config.responsaveisTecnicos || [])],
     responsaveisAnalistas: [...(config.responsaveisAnalistas || [])],
@@ -180,6 +188,7 @@ function readConfig() {
         'categorias',
         'status',
         'criticidades',
+        'projetos',
         'responsaveis',
         'responsaveisTecnicos',
         'responsaveisAnalistas',
@@ -208,11 +217,13 @@ const CONFIG_LABELS = {
   categorias: 'Categorias',
   status: 'Status',
   criticidades: 'Criticidades',
+  projetos: 'Projetos',
   responsaveis: 'Responsáveis',
   responsaveisTecnicos: 'Responsáveis técnicos',
   responsaveisAnalistas: 'Responsáveis analistas',
 };
 const CONFIG_OBRIGATORIOS = ['categorias', 'status', 'criticidades'];
+const CONFIG_EM_USO = ['categorias', 'status', 'criticidades', 'projetos'];
 
 function normalizeConfig(config) {
   const normalizada = {};
@@ -265,8 +276,85 @@ function createId() {
   return `svc-${Date.now()}-${Math.random().toString(16).slice(2)}`;
 }
 
+function defaultChecklist() {
+  return CHECKLIST_ITEMS.map((item) => ({
+    id: item.id,
+    label: item.label,
+    concluido: false,
+    concluidoEm: '',
+  }));
+}
+
+function normalizeChecklist(value) {
+  const existentes = Array.isArray(value) ? value : [];
+
+  return CHECKLIST_ITEMS.map((item) => {
+    const encontrado = existentes.find(
+      (atual) => atual && atual.id === item.id
+    );
+
+    return {
+      id: item.id,
+      label: item.label,
+      concluido: Boolean(encontrado && encontrado.concluido),
+      concluidoEm:
+        encontrado && encontrado.concluido
+          ? String(encontrado.concluidoEm || '')
+          : '',
+    };
+  });
+}
+
+function normalizePrazo(value) {
+  const text = String(value || '').trim();
+
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) {
+    throw new Error('Informe um prazo de resolução válido.');
+  }
+
+  const [year, month, day] = text.split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+
+  if (
+    date.getUTCFullYear() !== year ||
+    date.getUTCMonth() !== month - 1 ||
+    date.getUTCDate() !== day
+  ) {
+    throw new Error('Informe um prazo de resolução válido.');
+  }
+
+  return text;
+}
+
+function normalizeCoordinate(value, limit, axis, name) {
+  const parsed = parseCoordinateInput(value, axis);
+
+  if (parsed === null) {
+    return '';
+  }
+
+  if (!Number.isFinite(parsed) || parsed < -limit || parsed > limit) {
+    throw new Error(
+      `Informe uma ${name} válida em decimal (-23.5505) ou graus (23°33'01.8"S).`
+    );
+  }
+
+  return String(parsed);
+}
+
 function normalize(payload) {
   const service = { ...EMPTY_SERVICE, ...payload };
+  const latitude = normalizeCoordinate(service.latitude, 90, 'lat', 'latitude');
+  const longitude = normalizeCoordinate(
+    service.longitude,
+    180,
+    'lng',
+    'longitude'
+  );
+
+  if (Boolean(latitude) !== Boolean(longitude)) {
+    throw new Error('Informe a latitude e a longitude juntas.');
+  }
 
   return {
     nome: service.nome.trim(),
@@ -286,6 +374,9 @@ function normalize(payload) {
     endId: service.endId.trim(),
     idDetentora: service.idDetentora.trim(),
     detentora: service.detentora.trim(),
+    projeto: service.projeto.trim(),
+    latitude,
+    longitude,
   };
 }
 
@@ -301,10 +392,11 @@ export const mockApi = {
       categorias: 'categoria',
       status: 'status',
       criticidades: 'criticidade',
+      projetos: 'projeto',
     };
     const emUso = [];
 
-    CONFIG_OBRIGATORIOS.forEach((tipo) => {
+    CONFIG_EM_USO.forEach((tipo) => {
       const permitidos = new Set(normalizada[tipo]);
       const usados = new Set(
         services
@@ -341,6 +433,9 @@ export const mockApi = {
     const service = {
       id: createId(),
       ...normalize(payload),
+      anexos: [],
+      checklist: defaultChecklist(),
+      rejeicoes: [],
       criadoEm: now,
       atualizadoEm: now,
     };
@@ -378,5 +473,219 @@ export const mockApi = {
 
     write(next);
     return delay({ id });
+  },
+
+  async anexar(servicoId, tipo, arquivo) {
+    const tipoAnexo = String(tipo || '').trim().toUpperCase();
+
+    if (!TIPOS_ANEXO.includes(tipoAnexo)) {
+      throw new Error('Tipo de anexo inválido. Use TSSR, DOC-D ou DWG.');
+    }
+    if (!arquivo || !arquivo.nome || !arquivo.base64) {
+      throw new Error('Arquivo não informado.');
+    }
+
+    const bytes = Math.floor((arquivo.base64.length * 3) / 4);
+
+    if (bytes > MOCK_ANEXO_MAX_BYTES) {
+      throw new Error(
+        'No modo de desenvolvimento, use arquivos de até 2 MB por anexo.'
+      );
+    }
+
+    const services = read();
+    const index = services.findIndex((service) => service.id === servicoId);
+
+    if (index === -1) {
+      throw new Error('Serviço não encontrado. Atualize a página e tente novamente.');
+    }
+
+    const service = services[index];
+    const anexos = Array.isArray(service.anexos) ? service.anexos.slice() : [];
+    const mimeType = arquivo.mimeType || 'application/octet-stream';
+    const anexo = {
+      id: createId(),
+      tipo: tipoAnexo,
+      nome: String(arquivo.nome).slice(0, 200),
+      url: `data:${mimeType};base64,${arquivo.base64}`,
+      tamanho: bytes,
+      mimeType,
+      criadoEm: new Date().toISOString(),
+    };
+    const updated = {
+      ...service,
+      anexos: anexos.concat(anexo),
+      atualizadoEm: new Date().toISOString(),
+    };
+
+    services[index] = updated;
+    write(services);
+    return delay(updated);
+  },
+
+  async removerAnexo(servicoId, anexoId) {
+    const services = read();
+    const index = services.findIndex((service) => service.id === servicoId);
+
+    if (index === -1) {
+      throw new Error('Serviço não encontrado. Atualize a página e tente novamente.');
+    }
+
+    const service = services[index];
+    const anexos = Array.isArray(service.anexos) ? service.anexos : [];
+    const restantes = anexos.filter((anexo) => anexo.id !== anexoId);
+
+    if (restantes.length === anexos.length) {
+      throw new Error('Anexo não encontrado. Atualize a página e tente novamente.');
+    }
+
+    const updated = {
+      ...service,
+      anexos: restantes,
+      atualizadoEm: new Date().toISOString(),
+    };
+
+    services[index] = updated;
+    write(services);
+    return delay(updated);
+  },
+
+  async atualizarChecklist(servicoId, itemId, concluido) {
+    const tarefaId = String(itemId || '').trim().toUpperCase();
+
+    if (!CHECKLIST_ITEMS.some((item) => item.id === tarefaId)) {
+      throw new Error('Tarefa de checklist inválida.');
+    }
+
+    const services = read();
+    const index = services.findIndex((service) => service.id === servicoId);
+
+    if (index === -1) {
+      throw new Error('Serviço não encontrado. Atualize a página e tente novamente.');
+    }
+
+    const service = services[index];
+    const agora = new Date().toISOString();
+    const checklist = normalizeChecklist(service.checklist).map((item) =>
+      item.id === tarefaId
+        ? {
+            ...item,
+            concluido: Boolean(concluido),
+            concluidoEm: concluido ? agora : '',
+          }
+        : item
+    );
+    const updated = {
+      ...service,
+      checklist,
+      atualizadoEm: agora,
+    };
+
+    services[index] = updated;
+    write(services);
+    return delay(updated);
+  },
+
+  async adicionarRejeicao(servicoId, payload) {
+    const motivo = String((payload && payload.motivo) || '').trim().slice(0, 500);
+
+    if (!motivo) {
+      throw new Error('Informe o motivo da rejeição.');
+    }
+
+    const prazo = normalizePrazo(payload && payload.prazo);
+    const services = read();
+    const index = services.findIndex((service) => service.id === servicoId);
+
+    if (index === -1) {
+      throw new Error('Serviço não encontrado. Atualize a página e tente novamente.');
+    }
+
+    const service = services[index];
+    const agora = new Date().toISOString();
+    const rejeicoes = Array.isArray(service.rejeicoes)
+      ? service.rejeicoes.slice()
+      : [];
+    const rejeicao = {
+      id: createId(),
+      motivo,
+      prazo,
+      retornoCampo: Boolean(payload && payload.retornoCampo),
+      status: 'Pendente',
+      criadoEm: agora,
+      resolvidoEm: '',
+    };
+    const updated = {
+      ...service,
+      rejeicoes: rejeicoes.concat(rejeicao),
+      atualizadoEm: agora,
+    };
+
+    services[index] = updated;
+    write(services);
+    return delay(updated);
+  },
+
+  async resolverRejeicao(servicoId, rejeicaoId) {
+    const services = read();
+    const index = services.findIndex((service) => service.id === servicoId);
+
+    if (index === -1) {
+      throw new Error('Serviço não encontrado. Atualize a página e tente novamente.');
+    }
+
+    const service = services[index];
+    const rejeicoes = Array.isArray(service.rejeicoes)
+      ? service.rejeicoes
+      : [];
+    const encontrada = rejeicoes.some((item) => item.id === rejeicaoId);
+
+    if (!encontrada) {
+      throw new Error('Rejeição não encontrada. Atualize a página e tente novamente.');
+    }
+
+    const agora = new Date().toISOString();
+    const updated = {
+      ...service,
+      rejeicoes: rejeicoes.map((item) =>
+        item.id === rejeicaoId
+          ? { ...item, status: 'Resolvida', resolvidoEm: agora }
+          : item
+      ),
+      atualizadoEm: agora,
+    };
+
+    services[index] = updated;
+    write(services);
+    return delay(updated);
+  },
+
+  async removerRejeicao(servicoId, rejeicaoId) {
+    const services = read();
+    const index = services.findIndex((service) => service.id === servicoId);
+
+    if (index === -1) {
+      throw new Error('Serviço não encontrado. Atualize a página e tente novamente.');
+    }
+
+    const service = services[index];
+    const rejeicoes = Array.isArray(service.rejeicoes)
+      ? service.rejeicoes
+      : [];
+    const restantes = rejeicoes.filter((item) => item.id !== rejeicaoId);
+
+    if (restantes.length === rejeicoes.length) {
+      throw new Error('Rejeição não encontrada. Atualize a página e tente novamente.');
+    }
+
+    const updated = {
+      ...service,
+      rejeicoes: restantes,
+      atualizadoEm: new Date().toISOString(),
+    };
+
+    services[index] = updated;
+    write(services);
+    return delay(updated);
   },
 };

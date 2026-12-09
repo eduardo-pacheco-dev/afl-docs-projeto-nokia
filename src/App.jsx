@@ -21,20 +21,35 @@ import ServicesTable from './components/ServicesTable.jsx';
 import ServiceFormModal from './components/ServiceFormModal.jsx';
 import DeleteServiceModal from './components/DeleteServiceModal.jsx';
 import ConfigurationPage from './components/ConfigurationPage.jsx';
+import ServiceDetailsPage from './components/ServiceDetailsPage.jsx';
 
 const sortServices = (list) =>
   [...list].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
 
-function getViewFromHash() {
+function getRouteFromHash() {
   if (typeof window === 'undefined') {
-    return 'services';
+    return { view: 'services', serviceId: null };
   }
 
-  return window.location.hash === '#/configuracoes' ? 'config' : 'services';
+  const hash = window.location.hash.replace(/^#\/?/, '');
+
+  if (hash === 'configuracoes') {
+    return { view: 'config', serviceId: null };
+  }
+
+  if (hash.startsWith('servicos/')) {
+    return {
+      view: 'details',
+      serviceId: decodeURIComponent(hash.slice('servicos/'.length)),
+    };
+  }
+
+  return { view: 'services', serviceId: null };
 }
 
 export default function App() {
-  const [view, setView] = useState(getViewFromHash);
+  const [route, setRoute] = useState(getRouteFromHash);
+  const view = route.view;
   const [services, setServices] = useState([]);
   const [config, setConfig] = useState(DEFAULT_CONFIG);
   const [loading, setLoading] = useState(true);
@@ -81,7 +96,7 @@ export default function App() {
 
   useEffect(() => {
     const handleHashChange = () => {
-      setView(getViewFromHash());
+      setRoute(getRouteFromHash());
       window.scrollTo(0, 0);
     };
 
@@ -89,13 +104,18 @@ export default function App() {
     return () => window.removeEventListener('hashchange', handleHashChange);
   }, []);
 
-  const navigate = useCallback((nextView) => {
-    const hash = nextView === 'config' ? '#/configuracoes' : '#/servicos';
+  const navigate = useCallback((nextView, serviceId = null) => {
+    const hash =
+      nextView === 'config'
+        ? '#/configuracoes'
+        : nextView === 'details'
+          ? `#/servicos/${encodeURIComponent(serviceId || '')}`
+          : '#/servicos';
 
     if (window.location.hash !== hash) {
       window.location.hash = hash;
     } else {
-      setView(nextView);
+      setRoute({ view: nextView, serviceId });
     }
 
     window.scrollTo(0, 0);
@@ -222,6 +242,10 @@ export default function App() {
         title: 'Serviço excluído',
         subtitle: `“${target.nome}” foi removido do catálogo.`,
       });
+
+      if (view === 'details' && route.serviceId === target.id) {
+        navigate('services');
+      }
     } catch (error) {
       setDeleteError(
         error && error.message
@@ -233,6 +257,23 @@ export default function App() {
     }
   };
 
+  const handleServiceUpdated = useCallback((updated) => {
+    if (!updated || !updated.id) {
+      return;
+    }
+
+    setServices((current) =>
+      current.map((service) =>
+        service.id === updated.id ? updated : service
+      )
+    );
+  }, []);
+
+  const selectedService =
+    view === 'details'
+      ? services.find((service) => service.id === route.serviceId) || null
+      : null;
+
   return (
     <>
       <Header aria-label="Gestão de Serviços">
@@ -243,8 +284,8 @@ export default function App() {
         <HeaderNavigation aria-label="Navegação principal">
           <HeaderMenuItem
             href="#/servicos"
-            isActive={view === 'services'}
-            isCurrentPage={view === 'services'}
+            isActive={view === 'services' || view === 'details'}
+            isCurrentPage={view === 'services' || view === 'details'}
           >
             Serviços
           </HeaderMenuItem>
@@ -352,6 +393,14 @@ export default function App() {
               </Column>
             </Grid>
           </>
+        ) : view === 'details' ? (
+          <ServiceDetailsPage
+            service={selectedService}
+            loading={loading}
+            onEdit={openEdit}
+            onDelete={openDelete}
+            onServiceUpdated={handleServiceUpdated}
+          />
         ) : (
           <>
             <PageHeader>
@@ -367,7 +416,7 @@ export default function App() {
                   </Button>
                 }
               >
-                <PageHeader.ContentText subtitle="Gerencie categorias, status, criticidades e responsáveis usados no catálogo." />
+                <PageHeader.ContentText subtitle="Gerencie categorias, status, criticidades, projetos e responsáveis usados no catálogo." />
               </PageHeader.Content>
             </PageHeader>
 

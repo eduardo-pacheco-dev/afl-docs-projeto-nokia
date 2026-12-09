@@ -283,6 +283,171 @@ function executarTestesBackend() {
       assertEqual_(salvo.detentora, 'Detentora QA', 'Detentora não foi persistida.');
     });
 
+    teste('persiste as coordenadas do site normalizadas', () => {
+      const criado = criarServico(
+        payloadTeste_({
+          latitude: ' -23,5505 ',
+          longitude: ' -46.6333 ',
+        })
+      );
+
+      assertEqual_(criado.latitude, '-23.5505', 'Latitude incorreta.');
+      assertEqual_(criado.longitude, '-46.6333', 'Longitude incorreta.');
+
+      const salvo = listarServicos().find((servico) => servico.id === criado.id);
+      assertTrue_(Boolean(salvo), 'O serviço com coordenadas não foi listado.');
+      assertEqual_(salvo.latitude, '-23.5505', 'Latitude não foi persistida.');
+      assertEqual_(salvo.longitude, '-46.6333', 'Longitude não foi persistida.');
+
+      const emGraus = criarServico(
+        payloadTeste_({
+          nome: 'Serviço em graus',
+          latitude: '23°33\'01.8"S',
+          longitude: '46°38\'00"W',
+        })
+      );
+
+      assertEqual_(
+        emGraus.latitude,
+        '-23.5505',
+        'Latitude em graus foi convertida incorretamente.'
+      );
+      assertEqual_(
+        emGraus.longitude,
+        '-46.63333333',
+        'Longitude em graus foi convertida incorretamente.'
+      );
+    });
+
+    teste('cria o checklist padrão e persiste as marcações', () => {
+      const criado = criarServico(payloadTeste_());
+
+      assertEqual_(criado.checklist.length, 3, 'O checklist deve ter três tarefas.');
+      assertEqual_(criado.checklist[0].id, 'MOS', 'Primeira tarefa incorreta.');
+      assertEqual_(
+        criado.checklist[1].id,
+        'INSTALACAO',
+        'Segunda tarefa incorreta.'
+      );
+      assertEqual_(criado.checklist[2].id, 'RFA', 'Terceira tarefa incorreta.');
+      assertEqual_(
+        criado.checklist[0].concluido,
+        false,
+        'A tarefa MOS deveria começar pendente.'
+      );
+
+      const comMos = atualizarChecklist(criado.id, 'MOS', true);
+
+      assertEqual_(comMos.checklist[0].concluido, true, 'MOS não foi marcada.');
+      assertTrue_(
+        Boolean(comMos.checklist[0].concluidoEm),
+        'MOS deveria ter data de conclusão.'
+      );
+
+      const salvo = listarServicos().find((servico) => servico.id === criado.id);
+      assertEqual_(
+        salvo.checklist[0].concluido,
+        true,
+        'A marcação do checklist não foi persistida.'
+      );
+
+      const semMos = atualizarChecklist(criado.id, 'MOS', false);
+      assertEqual_(
+        semMos.checklist[0].concluido,
+        false,
+        'MOS não foi desmarcada.'
+      );
+      assertEqual_(
+        semMos.checklist[0].concluidoEm,
+        '',
+        'A data deveria ser limpa ao desmarcar.'
+      );
+    });
+
+    teste('rejeita tarefa de checklist inválida', () => {
+      const criado = criarServico(payloadTeste_());
+
+      assertThrows_(
+        () => atualizarChecklist(criado.id, 'ENTREGA', true),
+        'Tarefa de checklist',
+        'Uma tarefa inexistente deveria falhar.'
+      );
+    });
+
+    teste('registra, resolve e remove rejeições', () => {
+      const criado = criarServico(payloadTeste_());
+
+      assertEqual_(criado.rejeicoes.length, 0, 'O serviço deve começar sem rejeições.');
+
+      const comRejeicao = adicionarRejeicao(criado.id, {
+        motivo: '  Documentação pendente  ',
+        prazo: '2026-12-20',
+        retornoCampo: true,
+      });
+
+      assertEqual_(
+        comRejeicao.rejeicoes.length,
+        1,
+        'A rejeição não foi adicionada.'
+      );
+      assertEqual_(
+        comRejeicao.rejeicoes[0].motivo,
+        'Documentação pendente',
+        'O motivo não foi normalizado.'
+      );
+      assertEqual_(
+        comRejeicao.rejeicoes[0].prazo,
+        '2026-12-20',
+        'O prazo não foi persistido.'
+      );
+      assertEqual_(
+        comRejeicao.rejeicoes[0].retornoCampo,
+        true,
+        'O retorno a campo não foi persistido.'
+      );
+      assertEqual_(
+        comRejeicao.rejeicoes[0].status,
+        'Pendente',
+        'O status inicial deve ser Pendente.'
+      );
+
+      const resolvido = resolverRejeicao(
+        criado.id,
+        comRejeicao.rejeicoes[0].id
+      );
+
+      assertEqual_(
+        resolvido.rejeicoes[0].status,
+        'Resolvida',
+        'A rejeição não foi resolvida.'
+      );
+      assertTrue_(
+        Boolean(resolvido.rejeicoes[0].resolvidoEm),
+        'A data de resolução deveria ser preenchida.'
+      );
+
+      const removido = removerRejeicao(
+        criado.id,
+        comRejeicao.rejeicoes[0].id
+      );
+
+      assertEqual_(
+        removido.rejeicoes.length,
+        0,
+        'A rejeição não foi removida.'
+      );
+
+      assertThrows_(
+        () =>
+          adicionarRejeicao(criado.id, {
+            motivo: 'Sem prazo',
+            prazo: '',
+          }),
+        'prazo de resolução',
+        'Uma rejeição sem prazo deveria falhar.'
+      );
+    });
+
     teste('rejeita nome vazio', () => {
       assertThrows_(
         () => criarServico(payloadTeste_({ nome: '   ' })),
@@ -411,6 +576,7 @@ function executarTestesBackend() {
           categorias: ['Nova categoria'],
           status: ['Novo status'],
           criticidades: ['Nova criticidade'],
+          projetos: ['Projeto A'],
           responsaveis: ['Responsável A'],
           responsaveisTecnicos: ['Técnico A'],
           responsaveisAnalistas: ['Analista A'],
@@ -420,6 +586,11 @@ function executarTestesBackend() {
           salvo.categorias.join('|'),
           'Nova categoria',
           'Categorias não foram salvas.'
+        );
+        assertEqual_(
+          salvo.projetos.join('|'),
+          'Projeto A',
+          'Projetos não foram salvos.'
         );
         assertEqual_(
           salvo.responsaveis.join('|'),
@@ -442,6 +613,7 @@ function executarTestesBackend() {
             categoria: 'Nova categoria',
             status: 'Novo status',
             criticidade: 'Nova criticidade',
+            projeto: 'Projeto A',
           })
         );
 
@@ -452,6 +624,7 @@ function executarTestesBackend() {
           'Nova criticidade',
           'Criticidade nova inválida.'
         );
+        assertEqual_(criado.projeto, 'Projeto A', 'Projeto novo inválido.');
 
         excluirServico(criado.id);
       } finally {

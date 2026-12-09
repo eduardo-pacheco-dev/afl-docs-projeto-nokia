@@ -14,13 +14,17 @@ import {
 import {
   EMPTY_SERVICE,
 } from '../constants.js';
+import { parseCoordinateInput } from '../utils.js';
 
 const STEPS = [
   {
     label: 'Informações gerais',
     fields: ['nome', 'categoria', 'responsavel', 'status', 'criticidade'],
   },
-  { label: 'Responsáveis e site', fields: [] },
+  {
+    label: 'Responsáveis e site',
+    fields: ['latitude', 'longitude'],
+  },
   { label: 'Identificadores', fields: [] },
 ];
 
@@ -54,6 +58,9 @@ function toFormState(service, config) {
     endId: service.endId || '',
     idDetentora: service.idDetentora || '',
     detentora: service.detentora || '',
+    projeto: service.projeto || '',
+    latitude: service.latitude || '',
+    longitude: service.longitude || '',
   };
 }
 
@@ -65,6 +72,9 @@ function optionsWithCurrent(options, current) {
 }
 
 function toPayload(form) {
+  const latitude = parseCoordinateInput(form.latitude, 'lat');
+  const longitude = parseCoordinateInput(form.longitude, 'lng');
+
   return {
     nome: form.nome.trim(),
     descricao: form.descricao.trim(),
@@ -83,6 +93,15 @@ function toPayload(form) {
     endId: form.endId.trim(),
     idDetentora: form.idDetentora.trim(),
     detentora: form.detentora.trim(),
+    projeto: form.projeto.trim(),
+    latitude:
+      latitude === null || !Number.isFinite(latitude)
+        ? form.latitude.trim()
+        : String(latitude),
+    longitude:
+      longitude === null || !Number.isFinite(longitude)
+        ? form.longitude.trim()
+        : String(longitude),
   };
 }
 
@@ -103,6 +122,31 @@ function validate(form) {
   }
   if (!form.criticidade) {
     errors.criticidade = 'Selecione uma criticidade.';
+  }
+
+  const latitude = parseCoordinateInput(form.latitude, 'lat');
+  const longitude = parseCoordinateInput(form.longitude, 'lng');
+
+  if (latitude === null && longitude !== null) {
+    errors.latitude = 'Informe a latitude.';
+  } else if (latitude !== null && longitude === null) {
+    errors.longitude = 'Informe a longitude.';
+  }
+
+  if (
+    latitude !== null &&
+    (!Number.isFinite(latitude) || latitude < -90 || latitude > 90)
+  ) {
+    errors.latitude =
+      'Informe uma latitude válida em decimal ou graus, entre -90 e 90.';
+  }
+
+  if (
+    longitude !== null &&
+    (!Number.isFinite(longitude) || longitude < -180 || longitude > 180)
+  ) {
+    errors.longitude =
+      'Informe uma longitude válida em decimal ou graus, entre -180 e 180.';
   }
 
   return errors;
@@ -128,6 +172,7 @@ function GeneralStep({ form, errors, updateField, setFieldValue, saving, config 
     config.responsaveis || [],
     form.responsavel
   );
+  const projetos = optionsWithCurrent(config.projetos || [], form.projeto);
 
   return (
     <>
@@ -190,6 +235,20 @@ function GeneralStep({ form, errors, updateField, setFieldValue, saving, config 
         />
       </div>
 
+      <Select
+        id="servico-projeto"
+        labelText="Projeto (opcional)"
+        value={form.projeto}
+        onChange={updateField('projeto')}
+        helperText="Os projetos são gerenciados na página de configurações."
+        disabled={saving}
+      >
+        <SelectItem value="" text="Sem projeto" />
+        {projetos.map((projeto) => (
+          <SelectItem key={projeto} value={projeto} text={projeto} />
+        ))}
+      </Select>
+
       <div className="form-grid">
         <Select
           id="servico-status"
@@ -229,7 +288,14 @@ function GeneralStep({ form, errors, updateField, setFieldValue, saving, config 
   );
 }
 
-function TeamSiteStep({ form, updateField, setFieldValue, saving, config }) {
+function TeamSiteStep({
+  form,
+  errors,
+  updateField,
+  setFieldValue,
+  saving,
+  config,
+}) {
   const responsaveisTecnicos = optionsWithCurrent(
     config.responsaveisTecnicos || [],
     form.responsavelTecnico
@@ -311,6 +377,39 @@ function TeamSiteStep({ form, updateField, setFieldValue, saving, config }) {
             value={form.detentora}
             onChange={updateField('detentora')}
             maxLength={120}
+            disabled={saving}
+          />
+        </div>
+      </FormGroup>
+
+      <FormGroup
+        className="form-section"
+        legendText="Coordenadas do site (opcional)"
+      >
+        <div className="form-grid">
+          <TextInput
+            id="servico-latitude"
+            labelText="Latitude"
+            placeholder={`Ex.: -23.5505 ou 23°33'01.8"S`}
+            value={form.latitude}
+            onChange={updateField('latitude')}
+            maxLength={40}
+            helperText={'Aceita decimal ou graus. Ex.: -23.5505 ou 23°33\'01.8"S. Entre -90 e 90.'}
+            invalid={Boolean(errors.latitude)}
+            invalidText={errors.latitude}
+            disabled={saving}
+          />
+
+          <TextInput
+            id="servico-longitude"
+            labelText="Longitude"
+            placeholder={`Ex.: -46.6333 ou 46°38'00.0"W`}
+            value={form.longitude}
+            onChange={updateField('longitude')}
+            maxLength={40}
+            helperText={'Aceita decimal ou graus. Ex.: -46.6333 ou 46°38\'00.0"W. Entre -180 e 180.'}
+            invalid={Boolean(errors.longitude)}
+            invalidText={errors.longitude}
             disabled={saving}
           />
         </div>
@@ -541,6 +640,7 @@ export default function ServiceFormModal({
         {currentStep === 1 && (
           <TeamSiteStep
             form={form}
+            errors={errors}
             updateField={updateField}
             setFieldValue={setFieldValue}
             saving={saving}

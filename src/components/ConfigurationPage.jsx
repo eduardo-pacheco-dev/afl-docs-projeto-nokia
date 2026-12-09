@@ -27,6 +27,7 @@ const SECTIONS = [
     placeholder: 'Ex.: Observabilidade',
     sortable: true,
     blockRemoval: true,
+    requiredOption: true,
   },
   {
     key: 'status',
@@ -37,6 +38,7 @@ const SECTIONS = [
     placeholder: 'Ex.: Suspenso',
     sortable: true,
     blockRemoval: true,
+    requiredOption: true,
   },
   {
     key: 'criticidades',
@@ -47,6 +49,18 @@ const SECTIONS = [
     placeholder: 'Ex.: Muito alta',
     sortable: true,
     blockRemoval: true,
+    requiredOption: true,
+  },
+  {
+    key: 'projetos',
+    title: 'Projetos',
+    description: 'Projetos disponíveis para associação aos serviços.',
+    field: 'projeto',
+    addLabel: 'Novo projeto',
+    placeholder: 'Ex.: Projeto Nokia 2026',
+    sortable: true,
+    blockRemoval: true,
+    requiredOption: false,
   },
   {
     key: 'responsaveis',
@@ -57,6 +71,7 @@ const SECTIONS = [
     placeholder: 'Ex.: Time de Plataforma',
     sortable: true,
     blockRemoval: false,
+    requiredOption: false,
   },
   {
     key: 'responsaveisTecnicos',
@@ -67,6 +82,7 @@ const SECTIONS = [
     placeholder: 'Ex.: Carlos Mendes',
     sortable: true,
     blockRemoval: false,
+    requiredOption: false,
   },
   {
     key: 'responsaveisAnalistas',
@@ -77,6 +93,7 @@ const SECTIONS = [
     placeholder: 'Ex.: Ana Souza',
     sortable: true,
     blockRemoval: false,
+    requiredOption: false,
   },
 ];
 
@@ -85,6 +102,7 @@ function cloneConfig(config) {
     categorias: [...(config.categorias || [])],
     status: [...(config.status || [])],
     criticidades: [...(config.criticidades || [])],
+    projetos: [...(config.projetos || [])],
     responsaveis: [...(config.responsaveis || [])],
     responsaveisTecnicos: [...(config.responsaveisTecnicos || [])],
     responsaveisAnalistas: [...(config.responsaveisAnalistas || [])],
@@ -96,6 +114,10 @@ function emptyInputs() {
     categorias: '',
     status: '',
     criticidades: '',
+    projetos: '',
+    responsaveis: '',
+    responsaveisTecnicos: '',
+    responsaveisAnalistas: '',
   };
 }
 
@@ -332,7 +354,7 @@ export default function ConfigurationPage({ config, services, onSave }) {
       return;
     }
 
-    if (section.blockRemoval && draft[section.key].length <= 1) {
+    if (section.requiredOption && draft[section.key].length <= 1) {
       setFeedback({
         kind: 'error',
         title: 'Mantenha pelo menos uma opção',
@@ -408,7 +430,7 @@ export default function ConfigurationPage({ config, services, onSave }) {
           key={section.key}
           sm={4}
           md={8}
-          lg={index % 3 === 2 ? 6 : 5}
+          lg={4}
         >
           <Tile className="config-card">
             <h2 className="config-card__title">{section.title}</h2>
@@ -549,7 +571,7 @@ export default function ConfigurationPage({ config, services, onSave }) {
                             size="sm"
                             disabled={
                               saving ||
-                              (section.blockRemoval &&
+                              (section.requiredOption &&
                                 draft[section.key].length <= 1)
                             }
                             onClick={() => removeValue(section, value)}
@@ -567,11 +589,13 @@ export default function ConfigurationPage({ config, services, onSave }) {
             <p className="config-hint">
               {section.sortable &&
                 'Arraste os itens para definir a ordem. '}
-              {section.blockRemoval
-                ? draft[section.key].length === 1
-                  ? 'Mantenha pelo menos uma opção.'
-                  : 'Opções em uso por serviços não podem ser removidas.'
-                : 'Sugestões do formulário; remover não altera serviços existentes.'}
+              {draft[section.key].length === 0
+                ? 'Nenhuma opção configurada.'
+                : section.blockRemoval
+                  ? section.requiredOption && draft[section.key].length === 1
+                    ? 'Mantenha pelo menos uma opção.'
+                    : 'Opções em uso por serviços não podem ser removidas.'
+                  : 'Sugestões do formulário; remover não altera serviços existentes.'}
             </p>
 
             <form

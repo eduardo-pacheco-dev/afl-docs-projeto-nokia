@@ -6,7 +6,13 @@ CRUD de serviços feito com **React + Vite**, publicado como **web app do Google
 
 - Listagem com ordenação por coluna, busca, filtro por status, paginação e visualizações em **tabela** ou **cartões**.
 - Criação e edição em modal com três etapas: **Informações gerais**, **Responsáveis e site** e **Identificadores**.
-- Página de **Configurações** para gerenciar categorias, status, criticidades, responsáveis, responsáveis técnicos e responsáveis analistas, com arrastar e soltar e edição inline.
+- Página de **Configurações** para gerenciar categorias, status, criticidades, projetos, responsáveis, responsáveis técnicos e responsáveis analistas, com arrastar e soltar e edição inline.
+- Página de **detalhes do serviço** com todas as informações, responsáveis, site, identificadores, datas e ações de editar/excluir.
+- Seção de **anexos** no detalhe do serviço com upload para o Google Drive, organizada por tipo: **TSSR**, **DOC-D** e **DWG**.
+- Campos de **latitude** e **longitude** no cadastro, aceitando decimal ou graus, e seção de **mapa** na página de detalhes com link para abrir no Google Maps.
+- A página de detalhes mostra as coordenadas em **decimal e em graus, minutos e segundos**.
+- **Checklist** por serviço com as tarefas **MOS**, **Instalação** e **RFA**, incluindo progresso e data de conclusão.
+- Seção de **rejeições** por serviço, com várias ocorrências, motivo, prazo de resolução, status pendente/resolvida e indicação de retorno a campo.
 - Exclusão com confirmação em modal de perigo.
 - Estados de carregamento, catálogo vazio, busca sem resultados e erro com ação de nova tentativa.
 - Notificações de sucesso e de erro.
@@ -20,9 +26,11 @@ CRUD de serviços feito com **React + Vite**, publicado como **web app do Google
 .
 ├─ src/
 │  ├─ components/
+│  │  ├─ AttachmentsSection.jsx
 │  │  ├─ ConfigurationPage.jsx
 │  │  ├─ DeleteServiceModal.jsx
 │  │  ├─ ServiceFormModal.jsx
+│  │  ├─ ServiceDetailsPage.jsx
 │  │  └─ ServicesTable.jsx
 │  ├─ styles/index.scss       # Carbon + fontes IBM Plex locais
 │  ├─ api.js                  # google.script.run ou mock local
@@ -141,26 +149,68 @@ O `appsscript.json` declara o escopo:
 | `endId` | End Id (opcional) |
 | `idDetentora` | ID Detentora (opcional) |
 | `detentora` | Detentora (opcional) |
+| `projeto` | Projeto associado (opcional) |
+| `anexos` | JSON com os metadados dos anexos do Drive |
+| `latitude` | Latitude do site (opcional) |
+| `longitude` | Longitude do site (opcional) |
+| `checklist` | JSON com o estado das tarefas MOS, Instalação e RFA |
+| `rejeicoes` | JSON com as rejeições, prazos e status |
 | `criadoEm` | Data/hora ISO 8601 |
 | `atualizadoEm` | Data/hora ISO 8601 |
 
 Os campos de identificação e as datas são formatados como texto na planilha para preservar zeros à esquerda e o padrão ISO 8601.
 
-As opções de **categoria**, **status** e **criticidade** ficam na aba `Configuracoes`, com as colunas `tipo`, `valor` e `ordem`. O backend usa essa mesma configuração na validação dos serviços. Uma opção em uso por qualquer serviço não pode ser removida nem renomeada. As listas de **responsáveis**, **responsáveis técnicos** e **responsáveis analistas** também ficam nessa aba e são usadas como sugestões no formulário (o usuário ainda pode digitar um valor novo). As seis listas podem ser reordenadas por arrastar e soltar e ter seus itens editados inline pelo ícone de lápis. A ordem é usada no formulário e no filtro da listagem.
+As opções de **categoria**, **status**, **criticidade** e **projeto** ficam na aba `Configuracoes`, com as colunas `tipo`, `valor` e `ordem`. O backend usa essa mesma configuração na validação dos serviços. Uma opção em uso por qualquer serviço não pode ser removida nem renomeada. As listas de **responsáveis**, **responsáveis técnicos** e **responsáveis analistas** também ficam nessa aba e são usadas como sugestões no formulário (o usuário ainda pode digitar um valor novo). As listas podem ser reordenadas por arrastar e soltar e ter seus itens editados inline pelo ícone de lápis. A ordem é usada no formulário e no filtro da listagem.
 
 Ao abrir uma planilha criada pela versão anterior, a coluna `url` é movida para uma coluna oculta chamada `urlAntiga`, preservando os valores existentes. A URL deixa de fazer parte do modelo, do formulário e da API.
 
-### Implantação atual (v1.7.1)
+### Coordenadas e mapa
 
-- **Versão da implantação:** `v1.7.1`
-- **Versão interna do script:** `15`
+Latitude e longitude são opcionais e podem ser informadas em **decimal** (`-23.5505`) ou em **graus, minutos e segundos** (`23°33'01.8"S`, `23 33 01.8 S` ou `-23°33'01.8"`). Vírgula também é aceita como separador decimal.
+
+- O app converte tudo para decimal antes de salvar, com até 8 casas decimais.
+- O hemisfério (`N`, `S`, `E`, `W`) define o sinal. Para latitude são aceitos `N`/`S`; para longitude, `E`/`W`.
+- A página de detalhes exibe a coordenada decimal e a equivalente em graus, além do mapa incorporado do Google Maps.
+- Serviços sem coordenadas mostram um aviso na seção de localização.
+
+### Checklist
+
+Cada serviço tem um checklist fixo com as tarefas **MOS**, **Instalação** e **RFA**. As tarefas podem ser marcadas e desmarcadas na página de detalhes; ao concluir, a data é registrada e o progresso é atualizado. O estado fica em JSON na coluna `checklist` da aba `Servicos` e é preservado ao editar o serviço.
+
+### Rejeições
+
+Cada serviço pode ter várias rejeições. Cada registro tem **motivo**, **prazo de resolução**, indicação de **retorno a campo** e status **Pendente** ou **Resolvida**.
+
+- O formulário de cadastro fica em um **modal**.
+- A seção mostra quantas estão pendentes, resolvidas e vencidas.
+- Rejeições pendentes com prazo anterior à data atual aparecem como **Vencida**.
+- Rejeições que exigem retorno ao site exibem a tag **Retorno a campo**.
+- É possível registrar, resolver e remover rejeições.
+- Ao resolver, a data de resolução é registrada automaticamente.
+- Os registros ficam em JSON na coluna `rejeicoes` da aba `Servicos` e são preservados ao editar o serviço.
+
+### Anexos no Google Drive
+
+A seção **Anexos** da página de detalhes permite enviar arquivos para três tipos: **TSSR**, **DOC-D** e **DWG**. Cada serviço pode ter vários arquivos do mesmo tipo.
+
+- Os arquivos são gravados no Drive na pasta `Gestão de Serviços - Anexos`, dentro de uma subpasta por serviço (`Nome [id]`).
+- Os metadados (`id`, `tipo`, `nome`, `url`, `tamanho`, `mimeType`, `criadoEm`) ficam em JSON na coluna `anexos` da aba `Servicos`.
+- Os links são compartilhados com o domínio (`DOMAIN_WITH_LINK`) em modo leitura; se a política do domínio bloquear, o arquivo permanece acessível apenas para quem já tem permissão.
+- O limite é de **10 MB por arquivo**. No modo de desenvolvimento (`localStorage`) o limite é de 2 MB.
+- Remover um anexo envia o arquivo para a lixeira do Drive e atualiza a planilha.
+- O escopo `https://www.googleapis.com/auth/drive.file` foi adicionado ao `server/appsscript.json`. Na primeira execução após a atualização, o Apps Script pode solicitar autorização do Drive. Se o upload retornar erro de permissão, abra o editor do Apps Script, execute qualquer função e aceite a autorização do Drive.
+
+### Implantação atual (v1.15.0)
+
+- **Versão da implantação:** `v1.15.0`
+- **Versão interna do script:** `28`
 - **Deployment ID:** `AKfycbzyrjMrCakubyUiiJ6D9TAHhQN9pPMAH2HJwXkVIV5BqIttyOtRx649JqgSKpeEWg`
 - **URL do web app:**  
   https://script.google.com/a/macros/aflengenharia.com/s/AKfycbzyrjMrCakubyUiiJ6D9TAHhQN9pPMAH2HJwXkVIV5BqIttyOtRx649JqgSKpeEWg/exec
 - **Acesso:** `MYSELF` — somente a conta que fez a implantação abre a URL.
 - **Executar como:** `USER_DEPLOYING` — o app usa a conta do proprietário para acessar a planilha.
 
-A v1.0.0 permanece no histórico como versão 2 do script. A v1.1.0 (versão 3) adicionou AFL Code, OC e os campos OS FAM. A v1.1.2 (versão 5) removeu o campo URL do CRUD. A v1.2.0 (versão 6) adicionou Responsável técnico e Responsável analista. A v1.3.0 (versão 7) adicionou Site Id, End Id, ID Detentora e Detentora. A v1.4.0 (versão 8) transformou o modal em etapas. A v1.5.0 (versão 9) adicionou a página de configurações. A v1.5.1 (versão 10) adicionou a ordenação. A v1.5.2 (versão 11) adicionou arrastar e soltar. A v1.6.0 (versão 12) adicionou a configuração de responsáveis. A v1.6.1 (versão 13) substituiu as setas por edição inline. A v1.7.0 (versão 14) adicionou paginação e visualizações em tabela e cartões. A v1.7.1 (versão 15) trocou os textos do seletor de visualização por ícones.
+A v1.0.0 permanece no histórico como versão 2 do script. A v1.1.0 (versão 3) adicionou AFL Code, OC e os campos OS FAM. A v1.1.2 (versão 5) removeu o campo URL do CRUD. A v1.2.0 (versão 6) adicionou Responsável técnico e Responsável analista. A v1.3.0 (versão 7) adicionou Site Id, End Id, ID Detentora e Detentora. A v1.4.0 (versão 8) transformou o modal em etapas. A v1.5.0 (versão 9) adicionou a página de configurações. A v1.5.1 (versão 10) adicionou a ordenação. A v1.5.2 (versão 11) adicionou arrastar e soltar. A v1.6.0 (versão 12) adicionou a configuração de responsáveis. A v1.6.1 (versão 13) substituiu as setas por edição inline. A v1.7.0 (versão 14) adicionou paginação e visualizações em tabela e cartões. A v1.7.1 (versão 15) trocou os textos do seletor de visualização por ícones. A v1.7.2 (versão 16) corrigiu o espaço em branco no seletor de visualização. A v1.8.0 (versão 17) adicionou o campo Projeto e sua configuração. A v1.9.0 (versão 18) adicionou a página de detalhes. A v1.9.1 (versão 19) redesenhou a página de detalhes com resumo visual e cards. A v1.10.0 (versão 20) adicionou anexos TSSR, DOC-D e DWG com upload para o Google Drive. A v1.11.0 (versão 21) adicionou latitude, longitude e a seção de mapa na página de detalhes. A v1.12.0 (versão 22) passou a aceitar coordenadas em decimal ou graus e a exibir os dois formatos nos detalhes. A v1.12.1 (versão 23) moveu a seção de mapa para logo abaixo de Site e detentora. A v1.13.0 (versão 24) adicionou o checklist com as tarefas MOS, Instalação e RFA. A v1.14.0 (versão 25) adicionou a seção de rejeições com prazo de resolução e status. A v1.14.1 (versão 26) corrigiu o limite de colunas na migração da coluna legada `urlAntiga`, que impedia o carregamento dos serviços em planilhas com 26 colunas. A v1.14.2 (versão 27) moveu a seção de rejeições para logo abaixo do mapa. A v1.15.0 (versão 28) adicionou o retorno a campo nas rejeições e passou o formulário para um modal.
 
 Para liberar o acesso a outras pessoas, altere `webapp.access` em `server/appsscript.json` para `DOMAIN` (somente o domínio) ou `ANYONE`/`ANYONE_ANONYMOUS` (público), faça o push e crie uma nova versão/implantação. Também é possível editar o acesso em **Implantar → Gerenciar implantações**.
 
@@ -180,9 +230,13 @@ Ela cobre:
 - criação, listagem, ordenação, atualização e exclusão;
 - preservação de `id` e `criadoEm` na atualização;
 - validação de nome, categoria, status, criticidade e responsável;
+- normalização e validação de latitude e longitude;
 - truncamento da descrição;
 - configuracao e limpeza do ambiente de teste;
 - configurações padrão, salvamento e bloqueio de remoção de opções em uso;
+- upload, persistência, atualização e remoção de anexos;
+- checklist padrão, marcação, desmarcação e persistência das tarefas;
+- registro, resolução e remoção de rejeições com prazo e retorno a campo;
 - execução da suíte de integração do Apps Script sem tocar na planilha de produção.
 
 ### Ambiente de teste no Google Apps Script
@@ -199,7 +253,7 @@ No editor do Apps Script:
    - Grava o ID em `GESTAO_SERVICOS_TEST_SPREADSHEET_ID`.
    - O link da planilha aparece no log de execução.
 2. Selecione **`executarTestesBackend`** e execute.
-   - Roda 17 testes de integração usando as funções públicas do backend.
+   - Roda 21 testes de integração usando as funções públicas do backend.
    - O log mostra `PASS`/`FAIL` e um resumo.
    - Se houver falha, a execução termina com erro.
 3. Funções auxiliares:

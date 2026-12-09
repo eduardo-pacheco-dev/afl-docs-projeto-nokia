@@ -24,6 +24,35 @@ export const CRITICIDADE_TAG_TYPE = {
   Baixa: 'gray',
 };
 
+export const ATTACHMENT_TYPES = [
+  {
+    id: 'TSSR',
+    label: 'TSSR',
+    description: 'Relatório técnico de visita ao site.',
+    accept: ['.pdf', '.doc', '.docx'],
+  },
+  {
+    id: 'DOC-D',
+    label: 'DOC-D',
+    description: 'Documentação de projeto.',
+    accept: ['.pdf', '.doc', '.docx', '.xls', '.xlsx'],
+  },
+  {
+    id: 'DWG',
+    label: 'DWG',
+    description: 'Desenho técnico em AutoCAD.',
+    accept: ['.dwg', '.dxf'],
+  },
+];
+
+export const ATTACHMENT_MAX_BYTES = 10 * 1024 * 1024;
+
+export const CHECKLIST_ITEMS = [
+  { id: 'MOS', label: 'MOS' },
+  { id: 'INSTALACAO', label: 'Instalação' },
+  { id: 'RFA', label: 'RFA' },
+];
+
 export const EMPTY_SERVICE = {
   nome: '',
   descricao: '',
@@ -42,12 +71,16 @@ export const EMPTY_SERVICE = {
   endId: '',
   idDetentora: '',
   detentora: '',
+  latitude: '',
+  longitude: '',
+  checklist: [],
 };
 
 export const DEFAULT_CONFIG = {
   categorias: CATEGORIAS,
   status: STATUS,
   criticidades: CRITICIDADES,
+  projetos: [],
   responsaveis: [],
   responsaveisTecnicos: [],
   responsaveisAnalistas: [],
