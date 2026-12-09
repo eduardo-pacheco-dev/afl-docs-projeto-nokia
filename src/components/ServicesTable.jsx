@@ -5,11 +5,11 @@ import {
   DataTable,
   DataTableSkeleton,
   IconButton,
+  IconSwitch,
   Pagination,
   Search,
   Select,
   SelectItem,
-  Switch,
   Table,
   TableBody,
   TableCell,
@@ -19,7 +19,13 @@ import {
   Tag,
   Tile,
 } from '@carbon/react';
-import { Add, Edit, TrashCan } from '@carbon/icons-react';
+import {
+  Add,
+  Edit,
+  Grid as GridIcon,
+  Table as TableIcon,
+  TrashCan,
+} from '@carbon/icons-react';
 import {
   CRITICIDADE_TAG_TYPE,
   STATUS_TAG_TYPE,
@@ -292,8 +298,12 @@ export default function ServicesTable({
           onChange={({ index }) => setView(index === 0 ? 'table' : 'cards')}
           size="md"
         >
-          <Switch name="table" text="Tabela" />
-          <Switch name="cards" text="Cartões" />
+          <IconSwitch name="table" text="Visualização em tabela">
+            <TableIcon />
+          </IconSwitch>
+          <IconSwitch name="cards" text="Visualização em cartões">
+            <GridIcon />
+          </IconSwitch>
         </ContentSwitcher>
       </div>
 
