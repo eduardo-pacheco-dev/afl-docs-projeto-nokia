@@ -31,16 +31,12 @@ import AttachmentsSection from './AttachmentsSection.jsx';
 import ChecklistSection from './ChecklistSection.jsx';
 import RejectionsSection from './RejectionsSection.jsx';
 
-function valueOrDash(value) {
-  return value ? value : '—';
-}
-
-function SummaryItem({ label, value }) {
+function HeaderMetaItem({ label, value }) {
   return (
-    <div className="details-summary__item">
-      <span className="details-summary__label">{label}</span>
-      <span className="details-summary__value" title={value || '—'}>
-        {valueOrDash(value)}
+    <div className="details-header__meta-item">
+      <span className="details-header__meta-label">{label}</span>
+      <span className="details-header__meta-value" title={value || '—'}>
+        {value || '—'}
       </span>
     </div>
   );
@@ -93,7 +89,7 @@ export default function ServiceDetailsPage({
 
   return (
     <>
-      <PageHeader>
+      <PageHeader className="details-header">
         <PageHeader.BreadcrumbBar>
           <Breadcrumb
             aria-label="Navegação de detalhes"
@@ -127,24 +123,53 @@ export default function ServiceDetailsPage({
             ) : undefined
           }
         >
-          <PageHeader.ContentText subtitle="Consulte as informações completas do serviço." />
+          <PageHeader.ContentText
+            subtitle={
+              service
+                ? service.descricao || 'Sem descrição cadastrada.'
+                : 'Consulte as informações completas do serviço.'
+            }
+          />
           {service && (
-            <div className="details-tags">
-              <Tag
-                type={STATUS_TAG_TYPE[service.status] || 'gray'}
-                size="md"
-              >
-                {service.status}
-              </Tag>
-              <Tag
-                type={
-                  CRITICIDADE_TAG_TYPE[service.criticidade] || 'outline'
-                }
-                size="md"
-              >
-                {service.criticidade}
-              </Tag>
-            </div>
+            <>
+              <div className="details-tags">
+                <Tag
+                  type={STATUS_TAG_TYPE[service.status] || 'gray'}
+                  size="md"
+                >
+                  {service.status}
+                </Tag>
+                <Tag
+                  type={
+                    CRITICIDADE_TAG_TYPE[service.criticidade] || 'outline'
+                  }
+                  size="md"
+                >
+                  {service.criticidade}
+                </Tag>
+                {service.projeto && (
+                  <Tag type="outline" size="md">
+                    Projeto: {service.projeto}
+                  </Tag>
+                )}
+              </div>
+
+              <div className="details-header__meta">
+                <HeaderMetaItem
+                  label="Categoria"
+                  value={service.categoria}
+                />
+                <HeaderMetaItem label="Projeto" value={service.projeto} />
+                <HeaderMetaItem
+                  label="Detentora"
+                  value={service.detentora}
+                />
+                <HeaderMetaItem
+                  label="Última atualização"
+                  value={formatDateTime(service.atualizadoEm)}
+                />
+              </div>
+            </>
           )}
         </PageHeader.Content>
       </PageHeader>
@@ -180,24 +205,6 @@ export default function ServiceDetailsPage({
           </Column>
         ) : (
           <>
-            <Column sm={4} md={8} lg={16}>
-              <Tile className="details-summary">
-                <SummaryItem
-                  label="Categoria"
-                  value={service.categoria}
-                />
-                <SummaryItem label="Projeto" value={service.projeto} />
-                <SummaryItem
-                  label="Detentora"
-                  value={service.detentora}
-                />
-                <SummaryItem
-                  label="Última atualização"
-                  value={formatDateTime(service.atualizadoEm)}
-                />
-              </Tile>
-            </Column>
-
             <Column sm={4} md={8} lg={16}>
               <AttachmentsSection
                 service={service}

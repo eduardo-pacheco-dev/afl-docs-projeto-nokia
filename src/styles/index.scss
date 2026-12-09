@@ -486,27 +486,34 @@ body {
   gap: spacing.$spacing-03;
 }
 
-.details-summary {
+.details-header__meta {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
-  gap: spacing.$spacing-05 spacing.$spacing-07;
-  padding: spacing.$spacing-06;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: spacing.$spacing-04 spacing.$spacing-06;
+  max-inline-size: 60rem;
+  margin-block-start: spacing.$spacing-05;
+  padding-block-start: spacing.$spacing-05;
+  border-block-start: 1px solid colors.$gray-20;
 }
 
-.details-summary__item {
+.details-header .cds--page-header__content {
+  padding-block-end: spacing.$spacing-06;
+}
+
+.details-header__meta-item {
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
+  gap: 0.125rem;
   min-inline-size: 0;
 }
 
-.details-summary__label {
+.details-header__meta-label {
   @include type.type-style('label-01');
 
-  color: var(--cds-text-secondary);
+  color: colors.$gray-70;
 }
 
-.details-summary__value {
+.details-header__meta-value {
   @include type.type-style('heading-compact-01');
 
   overflow: hidden;
