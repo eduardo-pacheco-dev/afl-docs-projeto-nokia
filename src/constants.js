@@ -48,9 +48,9 @@ export const ATTACHMENT_TYPES = [
 export const ATTACHMENT_MAX_BYTES = 10 * 1024 * 1024;
 
 export const CHECKLIST_ITEMS = [
-  { id: 'MOS', label: 'MOS' },
-  { id: 'INSTALACAO', label: 'Instalação' },
-  { id: 'RFA', label: 'RFA' },
+  { id: 'MOS', label: 'MOS', requerAnexo: false },
+  { id: 'INSTALACAO', label: 'Instalação', requerAnexo: false },
+  { id: 'RFA', label: 'RFA', requerAnexo: false },
 ];
 
 export const EMPTY_SERVICE = {
@@ -84,4 +84,5 @@ export const DEFAULT_CONFIG = {
   responsaveis: [],
   responsaveisTecnicos: [],
   responsaveisAnalistas: [],
+  checklist: CHECKLIST_ITEMS.map((item) => ({ ...item })),
 };

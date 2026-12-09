@@ -338,6 +338,30 @@ body {
   color: var(--cds-text-secondary);
 }
 
+.checklist-config-item {
+  align-items: flex-start;
+}
+
+.checklist-config-item .config-list__handle {
+  padding-block-start: 0.25rem;
+}
+
+.checklist-config-item__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: spacing.$spacing-02;
+  min-inline-size: 0;
+}
+
+.checklist-config-list {
+  margin-block-end: spacing.$spacing-04;
+}
+
+.checklist-config-item .cds--checkbox-wrapper {
+  margin-block-start: 0;
+}
+
 .config-hint {
   @include type.type-style('label-01');
 
@@ -609,38 +633,54 @@ body {
   color: colors.$gray-70;
 }
 
-.checklist-progress {
-  margin-block-end: spacing.$spacing-05;
+.checklist-summary {
+  @include type.type-style('label-01');
+
+  margin: 0 0 spacing.$spacing-04;
+  color: colors.$gray-70;
 }
 
 .checklist-feedback {
   margin-block-end: spacing.$spacing-04;
 }
 
-.checklist-list {
-  display: flex;
-  flex-direction: column;
-  gap: spacing.$spacing-04;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+.checklist-timeline {
+  margin-block-end: spacing.$spacing-04;
 }
 
-.checklist-item {
-  display: flex;
-  flex-direction: column;
-  gap: 0.125rem;
-}
-
-.checklist-item--done .cds--checkbox-label-text {
-  color: colors.$gray-70;
-}
-
-.checklist-item__meta {
+.checklist-hint {
   @include type.type-style('label-01');
 
-  padding-inline-start: 1.5rem;
+  margin: 0;
   color: colors.$gray-70;
+}
+
+.checklist-attachment-modal {
+  display: flex;
+  flex-direction: column;
+  gap: spacing.$spacing-05;
+}
+
+.checklist-attachment-modal__text {
+  @include type.type-style('body-01');
+
+  margin: 0;
+}
+
+.checklist-attachment-modal__file {
+  display: flex;
+  flex-direction: column;
+  gap: spacing.$spacing-03;
+}
+
+.checklist-attachment-modal__file-meta {
+  @include type.type-style('label-01');
+
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  color: colors.$gray-70;
+  overflow-wrap: anywhere;
 }
 
 .rejections-header {

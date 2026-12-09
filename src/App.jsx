@@ -416,7 +416,7 @@ export default function App() {
                   </Button>
                 }
               >
-                <PageHeader.ContentText subtitle="Gerencie categorias, status, criticidades, projetos e responsáveis usados no catálogo." />
+                <PageHeader.ContentText subtitle="Gerencie categorias, status, criticidades, projetos, responsáveis e as tarefas do checklist usados no catálogo." />
               </PageHeader.Content>
             </PageHeader>
 

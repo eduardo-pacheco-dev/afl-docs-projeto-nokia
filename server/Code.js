@@ -9,10 +9,35 @@
 
 const SHEET_NAME = 'Servicos';
 const CONFIG_SHEET_NAME = 'Configuracoes';
+const CHECKLIST_SHEET_NAME = 'Checklist';
+const REJEICOES_SHEET_NAME = 'Rejeicoes';
+const ANEXOS_SHEET_NAME = 'Anexos';
 const PROP_SPREADSHEET_ID = 'GESTAO_SERVICOS_SPREADSHEET_ID';
 const PROP_TEST_SPREADSHEET_ID = 'GESTAO_SERVICOS_TEST_SPREADSHEET_ID';
 
-const CONFIG_HEADERS = ['tipo', 'valor', 'ordem'];
+const CHECKLIST_HEADERS = ['servicoId', 'tarefa', 'concluido', 'concluidoEm'];
+const REJEICOES_HEADERS = [
+  'id',
+  'servicoId',
+  'motivo',
+  'prazo',
+  'retornoCampo',
+  'status',
+  'criadoEm',
+  'resolvidoEm',
+];
+const ANEXOS_HEADERS = [
+  'id',
+  'servicoId',
+  'tipo',
+  'nome',
+  'url',
+  'tamanho',
+  'mimeType',
+  'criadoEm',
+];
+
+const CONFIG_HEADERS = ['tipo', 'valor', 'ordem', 'requerAnexo', 'itemId'];
 
 const CONFIG_TIPOS = [
   'categorias',
@@ -22,6 +47,7 @@ const CONFIG_TIPOS = [
   'responsaveis',
   'responsaveisTecnicos',
   'responsaveisAnalistas',
+  'checklist',
 ];
 const CONFIG_TIPOS_OBRIGATORIOS = ['categorias', 'status', 'criticidades'];
 const CONFIG_TIPOS_EM_USO = [
@@ -62,17 +88,14 @@ const HEADERS = [
   'idDetentora',
   'detentora',
   'projeto',
-  'anexos',
   'latitude',
   'longitude',
-  'checklist',
-  'rejeicoes',
 ];
 
 const CHECKLIST_ITENS = [
-  { id: 'MOS', label: 'MOS' },
-  { id: 'INSTALACAO', label: 'Instalação' },
-  { id: 'RFA', label: 'RFA' },
+  { id: 'MOS', label: 'MOS', requerAnexo: false },
+  { id: 'INSTALACAO', label: 'Instalação', requerAnexo: false },
+  { id: 'RFA', label: 'RFA', requerAnexo: false },
 ];
 
 const ANEXO_TIPOS = ['TSSR', 'DOC-D', 'DWG'];
@@ -108,9 +131,11 @@ function doGet() {
  */
 function listarServicos() {
   const sheet = getSheet_();
-  return readServices_(sheet).sort((a, b) =>
+  const servicos = readServices_(sheet).sort((a, b) =>
     a.nome.localeCompare(b.nome, 'pt-BR')
   );
+
+  return anexarRelacionados_(servicos);
 }
 
 /**
@@ -163,6 +188,9 @@ function salvarConfiguracoes(config) {
     }
 
     escreverConfiguracoes_(getConfigSheet_(), normalizada);
+    limparChecklistRemovida_(
+      normalizada.checklist.map((item) => item.id)
+    );
     return normalizada;
   } finally {
     lock.releaseLock();
@@ -186,15 +214,15 @@ function criarServico(payload) {
     const service = {
       id: Utilities.getUuid(),
       ...data,
-      anexos: [],
-      checklist: checklistPadrao_(),
-      rejeicoes: [],
       criadoEm: now,
       atualizadoEm: now,
     };
+    const checklist = checklistPadrao_();
 
     sheet.appendRow(serviceToRow_(service));
-    return service;
+    appendChecklistRows_(service.id, checklist);
+
+    return { ...service, anexos: [], checklist, rejeicoes: [] };
   } finally {
     lock.releaseLock();
   }
@@ -228,9 +256,6 @@ function atualizarServico(id, payload) {
     const updated = {
       id: serviceId,
       ...data,
-      anexos: Array.isArray(existing.anexos) ? existing.anexos : [],
-      checklist: normalizarChecklist_(existing.checklist),
-      rejeicoes: Array.isArray(existing.rejeicoes) ? existing.rejeicoes : [],
       criadoEm: existing.criadoEm || new Date().toISOString(),
       atualizadoEm: new Date().toISOString(),
     };
@@ -239,7 +264,7 @@ function atualizarServico(id, payload) {
       .getRange(rowIndex, 1, 1, HEADERS.length)
       .setValues([serviceToRow_(updated)]);
 
-    return updated;
+    return obterServicoComRelacionados_(updated);
   } finally {
     lock.releaseLock();
   }
@@ -270,8 +295,10 @@ function excluirServico(id) {
     const existing = rowToService_(
       sheet.getRange(rowIndex, 1, 1, HEADERS.length).getValues()[0]
     );
+    const relacionados = obterServicoComRelacionados_(existing);
     sheet.deleteRow(rowIndex);
-    descartarAnexos_(existing);
+    descartarAnexos_(relacionados);
+    removerRelacionados_(serviceId);
     return { id: serviceId };
   } finally {
     lock.releaseLock();
@@ -335,7 +362,6 @@ function anexarArquivo(servicoId, tipo, arquivo) {
     const existing = rowToService_(
       sheet.getRange(rowIndex, 1, 1, HEADERS.length).getValues()[0]
     );
-    const anexos = Array.isArray(existing.anexos) ? existing.anexos.slice() : [];
     const folder = getAnexosFolder_(existing);
     const blob = Utilities.newBlob(bytes, mimeType, `${tipoAnexo} - ${nome}`);
     const file = folder.createFile(blob);
@@ -349,6 +375,7 @@ function anexarArquivo(servicoId, tipo, arquivo) {
 
     const anexo = {
       id: file.getId(),
+      servicoId: serviceId,
       tipo: tipoAnexo,
       nome,
       url: file.getUrl(),
@@ -356,10 +383,15 @@ function anexarArquivo(servicoId, tipo, arquivo) {
       mimeType,
       criadoEm: new Date().toISOString(),
     };
-    const atualizados = anexos.concat(anexo);
+    const anexosSheet = getAuxSheet_(ANEXOS_SHEET_NAME, ANEXOS_HEADERS);
+
+    appendAuxRows_(
+      anexosSheet,
+      [ANEXOS_HEADERS.map((header) => anexo[header])]
+    );
+
     const updated = {
       ...existing,
-      anexos: atualizados,
       atualizadoEm: new Date().toISOString(),
     };
 
@@ -367,7 +399,7 @@ function anexarArquivo(servicoId, tipo, arquivo) {
       .getRange(rowIndex, 1, 1, HEADERS.length)
       .setValues([serviceToRow_(updated)]);
 
-    return updated;
+    return obterServicoComRelacionados_(updated);
   } finally {
     lock.releaseLock();
   }
@@ -404,10 +436,18 @@ function removerAnexo(servicoId, anexoId) {
     const existing = rowToService_(
       sheet.getRange(rowIndex, 1, 1, HEADERS.length).getValues()[0]
     );
-    const anexos = Array.isArray(existing.anexos) ? existing.anexos : [];
-    const restantes = anexos.filter((anexo) => anexo.id !== fileId);
+    const anexosSheet = getAuxSheet_(ANEXOS_SHEET_NAME, ANEXOS_HEADERS);
+    const idColuna = ANEXOS_HEADERS.indexOf('id');
+    const servicoColuna = ANEXOS_HEADERS.indexOf('servicoId');
+    const removido = deleteAuxRowsWhere_(
+      anexosSheet,
+      ANEXOS_HEADERS,
+      (row) =>
+        String(row[idColuna] || '').trim() === fileId &&
+        String(row[servicoColuna] || '').trim() === serviceId
+    );
 
-    if (restantes.length === anexos.length) {
+    if (!removido) {
       throw new Error('Anexo não encontrado. Atualize a página e tente novamente.');
     }
 
@@ -419,7 +459,6 @@ function removerAnexo(servicoId, anexoId) {
 
     const updated = {
       ...existing,
-      anexos: restantes,
       atualizadoEm: new Date().toISOString(),
     };
 
@@ -427,7 +466,7 @@ function removerAnexo(servicoId, anexoId) {
       .getRange(rowIndex, 1, 1, HEADERS.length)
       .setValues([serviceToRow_(updated)]);
 
-    return updated;
+    return obterServicoComRelacionados_(updated);
   } finally {
     lock.releaseLock();
   }
@@ -449,7 +488,12 @@ function atualizarChecklist(servicoId, itemId, concluido) {
   if (!serviceId) {
     throw new Error('Serviço não informado.');
   }
-  if (!CHECKLIST_ITENS.some((item) => item.id === tarefaId)) {
+
+  const itemConfig = checklistItensConfig_().find(
+    (item) => item.id === tarefaId
+  );
+
+  if (!itemConfig) {
     throw new Error('Tarefa de checklist inválida.');
   }
 
@@ -466,19 +510,47 @@ function atualizarChecklist(servicoId, itemId, concluido) {
     const existing = rowToService_(
       sheet.getRange(rowIndex, 1, 1, HEADERS.length).getValues()[0]
     );
+
+    if (marcado && itemConfig.requerAnexo) {
+      const anexos = lerAnexosPorServico_()[serviceId] || [];
+
+      if (anexos.length === 0) {
+        throw new Error(
+          'Anexe um documento ao serviço antes de concluir esta tarefa do checklist.'
+        );
+      }
+    }
+
     const agora = new Date().toISOString();
-    const checklist = normalizarChecklist_(existing.checklist).map((item) =>
-      item.id === tarefaId
-        ? {
-            ...item,
-            concluido: marcado,
-            concluidoEm: marcado ? agora : '',
-          }
-        : item
+    const checklistSheet = getAuxSheet_(
+      CHECKLIST_SHEET_NAME,
+      CHECKLIST_HEADERS
     );
+
+    appendChecklistRows_(serviceId, checklistPadrao_());
+
+    const tarefaColuna = CHECKLIST_HEADERS.indexOf('tarefa');
+    const servicoColuna = CHECKLIST_HEADERS.indexOf('servicoId');
+    const atualizado = updateAuxRowWhere_(
+      checklistSheet,
+      CHECKLIST_HEADERS,
+      (row) =>
+        String(row[servicoColuna] || '').trim() === serviceId &&
+        String(row[tarefaColuna] || '').trim().toUpperCase() === tarefaId,
+      {
+        concluido: marcado,
+        concluidoEm: marcado ? agora : '',
+      }
+    );
+
+    if (!atualizado) {
+      throw new Error(
+        'Tarefa de checklist não encontrada. Atualize a página e tente novamente.'
+      );
+    }
+
     const updated = {
       ...existing,
-      checklist,
       atualizadoEm: agora,
     };
 
@@ -486,7 +558,7 @@ function atualizarChecklist(servicoId, itemId, concluido) {
       .getRange(rowIndex, 1, 1, HEADERS.length)
       .setValues([serviceToRow_(updated)]);
 
-    return updated;
+    return obterServicoComRelacionados_(updated);
   } finally {
     lock.releaseLock();
   }
@@ -531,11 +603,9 @@ function adicionarRejeicao(servicoId, payload) {
       sheet.getRange(rowIndex, 1, 1, HEADERS.length).getValues()[0]
     );
     const agora = new Date().toISOString();
-    const rejeicoes = Array.isArray(existing.rejeicoes)
-      ? existing.rejeicoes.slice()
-      : [];
     const rejeicao = {
       id: Utilities.getUuid(),
+      servicoId: serviceId,
       motivo,
       prazo,
       retornoCampo,
@@ -543,9 +613,18 @@ function adicionarRejeicao(servicoId, payload) {
       criadoEm: agora,
       resolvidoEm: '',
     };
+    const rejeicoesSheet = getAuxSheet_(
+      REJEICOES_SHEET_NAME,
+      REJEICOES_HEADERS
+    );
+
+    appendAuxRows_(
+      rejeicoesSheet,
+      [REJEICOES_HEADERS.map((header) => rejeicao[header])]
+    );
+
     const updated = {
       ...existing,
-      rejeicoes: rejeicoes.concat(rejeicao),
       atualizadoEm: agora,
     };
 
@@ -553,7 +632,7 @@ function adicionarRejeicao(servicoId, payload) {
       .getRange(rowIndex, 1, 1, HEADERS.length)
       .setValues([serviceToRow_(updated)]);
 
-    return updated;
+    return obterServicoComRelacionados_(updated);
   } finally {
     lock.releaseLock();
   }
@@ -567,11 +646,10 @@ function adicionarRejeicao(servicoId, payload) {
  * @return {Object} Serviço atualizado.
  */
 function resolverRejeicao(servicoId, rejeicaoId) {
-  return alterarRejeicao_(servicoId, rejeicaoId, (rejeicao) => ({
-    ...rejeicao,
+  return alterarRejeicao_(servicoId, rejeicaoId, {
     status: 'Resolvida',
     resolvidoEm: new Date().toISOString(),
-  }));
+  });
 }
 
 /**
@@ -590,10 +668,10 @@ function removerRejeicao(servicoId, rejeicaoId) {
  *
  * @param {string} servicoId
  * @param {string} rejeicaoId
- * @param {Function|null} transformar null para remover.
+ * @param {Object|null} changes null para remover.
  * @return {Object}
  */
-function alterarRejeicao_(servicoId, rejeicaoId, transformar) {
+function alterarRejeicao_(servicoId, rejeicaoId, changes) {
   const serviceId = String(servicoId || '').trim();
   const itemId = String(rejeicaoId || '').trim();
 
@@ -617,24 +695,38 @@ function alterarRejeicao_(servicoId, rejeicaoId, transformar) {
     const existing = rowToService_(
       sheet.getRange(rowIndex, 1, 1, HEADERS.length).getValues()[0]
     );
-    const rejeicoes = Array.isArray(existing.rejeicoes)
-      ? existing.rejeicoes
-      : [];
-    const encontrada = rejeicoes.find((item) => item.id === itemId);
+    const rejeicoesSheet = getAuxSheet_(
+      REJEICOES_SHEET_NAME,
+      REJEICOES_HEADERS
+    );
+    const idColuna = REJEICOES_HEADERS.indexOf('id');
+    const servicoColuna = REJEICOES_HEADERS.indexOf('servicoId');
+    const corresponde = (row) =>
+      String(row[idColuna] || '').trim() === itemId &&
+      String(row[servicoColuna] || '').trim() === serviceId;
+    let alterado = false;
 
-    if (!encontrada) {
+    if (changes === null) {
+      alterado = deleteAuxRowsWhere_(
+        rejeicoesSheet,
+        REJEICOES_HEADERS,
+        corresponde
+      );
+    } else {
+      alterado = updateAuxRowWhere_(
+        rejeicoesSheet,
+        REJEICOES_HEADERS,
+        corresponde,
+        changes
+      );
+    }
+
+    if (!alterado) {
       throw new Error('Rejeição não encontrada. Atualize a página e tente novamente.');
     }
 
-    const atualizadas =
-      transformar === null
-        ? rejeicoes.filter((item) => item.id !== itemId)
-        : rejeicoes.map((item) =>
-            item.id === itemId ? transformar(item) : item
-          );
     const updated = {
       ...existing,
-      rejeicoes: atualizadas,
       atualizadoEm: new Date().toISOString(),
     };
 
@@ -642,7 +734,7 @@ function alterarRejeicao_(servicoId, rejeicaoId, transformar) {
       .getRange(rowIndex, 1, 1, HEADERS.length)
       .setValues([serviceToRow_(updated)]);
 
-    return updated;
+    return obterServicoComRelacionados_(updated);
   } finally {
     lock.releaseLock();
   }
@@ -680,10 +772,20 @@ function normalizarPrazo_(value) {
  *
  * @return {Object[]}
  */
+/**
+ * @return {Object[]}
+ */
+function checklistItensConfig_() {
+  const config = obterConfiguracoes();
+
+  return Array.isArray(config.checklist) ? config.checklist : [];
+}
+
 function checklistPadrao_() {
-  return CHECKLIST_ITENS.map((item) => ({
+  return checklistItensConfig_().map((item) => ({
     id: item.id,
     label: item.label,
+    requerAnexo: Boolean(item.requerAnexo),
     concluido: false,
     concluidoEm: '',
   }));
@@ -699,7 +801,7 @@ function checklistPadrao_() {
 function normalizarChecklist_(value) {
   const existentes = Array.isArray(value) ? value : [];
 
-  return CHECKLIST_ITENS.map((item) => {
+  return checklistItensConfig_().map((item) => {
     const encontrado = existentes.find(
       (atual) => atual && atual.id === item.id
     );
@@ -707,6 +809,7 @@ function normalizarChecklist_(value) {
     return {
       id: item.id,
       label: item.label,
+      requerAnexo: Boolean(item.requerAnexo),
       concluido: Boolean(encontrado && encontrado.concluido),
       concluidoEm:
         encontrado && encontrado.concluido
@@ -867,6 +970,8 @@ function getSheet_() {
  * @param {GoogleAppsScript.Spreadsheet.Sheet} sheet
  */
 function garantirCabecalho_(sheet) {
+  migrarColunasJson_(sheet);
+
   const totalColunas = Math.max(HEADERS.length, 1);
   const colunasAtuais = sheet.getMaxColumns();
 
@@ -1006,6 +1111,13 @@ function getConfigSheet_() {
     sheet = spreadsheet.insertSheet(CONFIG_SHEET_NAME);
   }
 
+  if (sheet.getMaxColumns() < CONFIG_HEADERS.length) {
+    sheet.insertColumnsAfter(
+      sheet.getMaxColumns(),
+      CONFIG_HEADERS.length - sheet.getMaxColumns()
+    );
+  }
+
   const headerRange = sheet.getRange(1, 1, 1, CONFIG_HEADERS.length);
   const headers = headerRange
     .getValues()[0]
@@ -1029,15 +1141,18 @@ function getConfigSheet_() {
  * @return {{ categorias: string[], status: string[], criticidades: string[] }}
  */
 function lerConfiguracoesDaAba_(sheet) {
-  const config = {
-    categorias: [],
-    status: [],
-    criticidades: [],
-  };
+  const config = {};
   const lastRow = sheet.getLastRow();
+  let checklistInicializada = false;
+
+  CONFIG_TIPOS.forEach((tipo) => {
+    config[tipo] = [];
+  });
 
   if (lastRow >= 2) {
-    const rows = sheet.getRange(2, 1, lastRow - 1, CONFIG_HEADERS.length).getValues();
+    const rows = sheet
+      .getRange(2, 1, lastRow - 1, CONFIG_HEADERS.length)
+      .getValues();
     const agrupado = {};
 
     CONFIG_TIPOS.forEach((tipo) => {
@@ -1048,21 +1163,50 @@ function lerConfiguracoesDaAba_(sheet) {
       const tipo = String(row[0]).trim();
       const valor = String(row[1]).trim();
       const ordem = Number(row[2]) || 0;
+      const requerAnexo = parseBoolean_(row[3]);
+      const itemId = String(row[4] || '').trim();
 
+      if (tipo === 'checklist') {
+        checklistInicializada = true;
+      }
       if (agrupado[tipo] && valor) {
-        agrupado[tipo].push({ valor, ordem });
+        agrupado[tipo].push({ valor, ordem, requerAnexo, itemId });
       }
     });
 
     CONFIG_TIPOS.forEach((tipo) => {
-      config[tipo] = agrupado[tipo]
-        .sort((a, b) => a.ordem - b.ordem)
-        .map((item) => item.valor);
+      const itens = agrupado[tipo].sort((a, b) => a.ordem - b.ordem);
+
+      if (tipo === 'checklist') {
+        const usados = [];
+
+        config[tipo] = itens.map((item) => {
+          const id = String(
+            item.itemId || gerarIdChecklist_(item.valor, usados)
+          ).toUpperCase();
+
+          usados.push(id);
+          return {
+            id,
+            label: item.valor,
+            requerAnexo: item.requerAnexo,
+          };
+        });
+      } else {
+        config[tipo] = itens.map((item) => item.valor);
+      }
     });
   }
 
   const padrao = configuracaoPadrao_();
   CONFIG_TIPOS.forEach((tipo) => {
+    if (tipo === 'checklist') {
+      if (!checklistInicializada) {
+        config[tipo] = padrao[tipo];
+      }
+      return;
+    }
+
     if (config[tipo].length === 0) {
       config[tipo] = padrao[tipo];
     }
@@ -1073,14 +1217,31 @@ function lerConfiguracoesDaAba_(sheet) {
 
 /**
  * @param {GoogleAppsScript.Spreadsheet.Sheet} sheet
- * @param {{ categorias: string[], status: string[], criticidades: string[] }} config
+ * @param {Object} config
  */
 function escreverConfiguracoes_(sheet, config) {
   const rows = [];
 
   CONFIG_TIPOS.forEach((tipo) => {
+    if (tipo === 'checklist') {
+      if (config.checklist.length === 0) {
+        rows.push([tipo, '', 0, '', '']);
+      } else {
+        config.checklist.forEach((item, index) => {
+          rows.push([
+            tipo,
+            item.label,
+            index + 1,
+            Boolean(item.requerAnexo),
+            item.id,
+          ]);
+        });
+      }
+      return;
+    }
+
     config[tipo].forEach((valor, index) => {
-      rows.push([tipo, valor, index + 1]);
+      rows.push([tipo, valor, index + 1, '', '']);
     });
   });
 
@@ -1100,7 +1261,7 @@ function escreverConfiguracoes_(sheet, config) {
 }
 
 /**
- * @return {{ categorias: string[], status: string[], criticidades: string[] }}
+ * @return {Object}
  */
 function configuracaoPadrao_() {
   return {
@@ -1111,17 +1272,23 @@ function configuracaoPadrao_() {
     responsaveis: [],
     responsaveisTecnicos: [],
     responsaveisAnalistas: [],
+    checklist: CHECKLIST_ITENS.map((item) => ({ ...item })),
   };
 }
 
 /**
- * @param {{ categorias: string[], status: string[], criticidades: string[] }} config
- * @return {{ categorias: string[], status: string[], criticidades: string[] }}
+ * @param {Object} config
+ * @return {Object}
  */
 function normalizarConfiguracoes_(config) {
   const normalizada = {};
 
   CONFIG_TIPOS.forEach((tipo) => {
+    if (tipo === 'checklist') {
+      normalizada[tipo] = normalizarChecklistConfig_(config && config[tipo]);
+      return;
+    }
+
     const valores = Array.isArray(config && config[tipo]) ? config[tipo] : [];
     const vistos = new Set();
     const resultado = [];
@@ -1163,6 +1330,91 @@ function normalizarConfiguracoes_(config) {
 }
 
 /**
+ * Normaliza a configuração de tarefas do checklist.
+ *
+ * @param {*} value
+ * @return {Object[]}
+ */
+function normalizarChecklistConfig_(value) {
+  const itens = Array.isArray(value) ? value : [];
+  const vistos = new Set();
+  const usados = [];
+  const resultado = [];
+
+  itens.forEach((item) => {
+    const objeto = item && typeof item === 'object';
+    const label = String(
+      objeto ? item.label || item.valor || '' : item || ''
+    ).trim();
+
+    if (!label) {
+      return;
+    }
+    if (label.length > 80) {
+      throw new Error(
+        'As tarefas do checklist devem ter no máximo 80 caracteres.'
+      );
+    }
+
+    const chave = label.toLocaleLowerCase('pt-BR');
+
+    if (vistos.has(chave)) {
+      throw new Error(
+        `A tarefa "${label}" está duplicada em Checklist.`
+      );
+    }
+
+    vistos.add(chave);
+
+    let id = String(objeto && item.id ? item.id : '')
+      .trim()
+      .toUpperCase();
+
+    if (!id) {
+      id = gerarIdChecklist_(label, usados);
+    }
+    if (usados.indexOf(id) !== -1) {
+      id = gerarIdChecklist_(label, usados);
+    }
+
+    usados.push(id);
+    resultado.push({
+      id,
+      label,
+      requerAnexo: Boolean(objeto && item.requerAnexo),
+    });
+  });
+
+  return resultado;
+}
+
+/**
+ * Gera um identificador estável para uma tarefa do checklist.
+ *
+ * @param {string} label
+ * @param {string[]} usados
+ * @return {string}
+ */
+function gerarIdChecklist_(label, usados) {
+  const base =
+    String(label || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toUpperCase()
+      .replace(/[^A-Z0-9]+/g, '_')
+      .replace(/^_+|_+$/g, '') || 'TAREFA';
+  let id = base;
+  let contador = 1;
+
+  while (usados.indexOf(id) !== -1) {
+    contador += 1;
+    id = `${base}_${contador}`;
+  }
+
+  return id;
+}
+
+/**
  * @param {string} tipo
  * @return {string}
  */
@@ -1175,6 +1427,7 @@ function rotuloConfiguracao_(tipo) {
     responsaveis: 'Responsáveis',
     responsaveisTecnicos: 'Responsáveis técnicos',
     responsaveisAnalistas: 'Responsáveis analistas',
+    checklist: 'Checklist',
   };
 
   return labels[tipo] || tipo;
@@ -1227,19 +1480,6 @@ function rowToService_(row) {
   const service = {};
 
   HEADERS.forEach((header, index) => {
-    if (header === 'anexos') {
-      service.anexos = parseAnexos_(row[index]);
-      return;
-    }
-    if (header === 'checklist') {
-      service.checklist = parseChecklist_(row[index]);
-      return;
-    }
-    if (header === 'rejeicoes') {
-      service.rejeicoes = parseRejeicoes_(row[index]);
-      return;
-    }
-
     service[header] = stringifyCell_(row[index]);
   });
 
@@ -1255,18 +1495,6 @@ function rowToService_(row) {
  */
 function serviceToRow_(service) {
   return HEADERS.map((header) => {
-    if (header === 'anexos') {
-      return JSON.stringify(Array.isArray(service.anexos) ? service.anexos : []);
-    }
-    if (header === 'checklist') {
-      return JSON.stringify(normalizarChecklist_(service.checklist));
-    }
-    if (header === 'rejeicoes') {
-      return JSON.stringify(
-        Array.isArray(service.rejeicoes) ? service.rejeicoes : []
-      );
-    }
-
     const value = service[header];
     return value === null || value === undefined ? '' : value;
   });
@@ -1359,6 +1587,486 @@ function stringifyCell_(value) {
     return value.toISOString();
   }
   return value === null || value === undefined ? '' : String(value).trim();
+}
+
+/* -------------------------------------------------------------------------- */
+/* Abas relacionadas                                                          */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Retorna (ou cria) uma aba auxiliar com o cabeçalho informado.
+ *
+ * @param {string} name
+ * @param {string[]} headers
+ * @return {GoogleAppsScript.Spreadsheet.Sheet}
+ */
+function getAuxSheet_(name, headers) {
+  const spreadsheet = getSpreadsheet_();
+  let sheet = spreadsheet.getSheetByName(name);
+
+  if (!sheet) {
+    sheet = spreadsheet.insertSheet(name);
+  }
+
+  if (sheet.getMaxColumns() < headers.length) {
+    sheet.insertColumnsAfter(
+      sheet.getMaxColumns(),
+      headers.length - sheet.getMaxColumns()
+    );
+  }
+
+  const headerRange = sheet.getRange(1, 1, 1, headers.length);
+  const atuais = headerRange
+    .getValues()[0]
+    .map((value) => String(value).trim());
+
+  if (atuais.join('|') !== headers.join('|')) {
+    headerRange.setValues([headers]);
+    headerRange.setFontWeight('bold');
+    sheet.setFrozenRows(1);
+  }
+
+  return sheet;
+}
+
+/**
+ * Lê as linhas de uma aba auxiliar como objetos.
+ *
+ * @param {GoogleAppsScript.Spreadsheet.Sheet} sheet
+ * @param {string[]} headers
+ * @return {Object[]}
+ */
+function lerAuxRows_(sheet, headers) {
+  const lastRow = sheet.getLastRow();
+
+  if (lastRow < 2) {
+    return [];
+  }
+
+  return sheet
+    .getRange(2, 1, lastRow - 1, headers.length)
+    .getValues()
+    .map((row) => {
+      const item = {};
+
+      headers.forEach((header, index) => {
+        item[header] = stringifyCell_(row[index]);
+      });
+
+      return item;
+    });
+}
+
+/**
+ * Acrescenta linhas a uma aba auxiliar.
+ *
+ * @param {GoogleAppsScript.Spreadsheet.Sheet} sheet
+ * @param {Array[]} rows
+ */
+function appendAuxRows_(sheet, rows) {
+  if (!rows || rows.length === 0) {
+    return;
+  }
+
+  sheet
+    .getRange(sheet.getLastRow() + 1, 1, rows.length, rows[0].length)
+    .setValues(rows);
+}
+
+/**
+ * Atualiza a primeira linha de uma aba auxiliar que satisfaça o predicado.
+ *
+ * @param {GoogleAppsScript.Spreadsheet.Sheet} sheet
+ * @param {string[]} headers
+ * @param {Function} predicate
+ * @param {Object} changes
+ * @return {boolean}
+ */
+function updateAuxRowWhere_(sheet, headers, predicate, changes) {
+  const lastRow = sheet.getLastRow();
+
+  if (lastRow < 2) {
+    return false;
+  }
+
+  const values = sheet
+    .getRange(2, 1, lastRow - 1, headers.length)
+    .getValues();
+  const index = values.findIndex(predicate);
+
+  if (index === -1) {
+    return false;
+  }
+
+  const row = values[index].slice();
+
+  Object.keys(changes).forEach((header) => {
+    const coluna = headers.indexOf(header);
+
+    if (coluna !== -1) {
+      row[coluna] = changes[header];
+    }
+  });
+
+  sheet
+    .getRange(index + 2, 1, 1, headers.length)
+    .setValues([row]);
+
+  return true;
+}
+
+/**
+ * Remove as linhas de uma aba auxiliar que satisfaçam o predicado.
+ *
+ * @param {GoogleAppsScript.Spreadsheet.Sheet} sheet
+ * @param {string[]} headers
+ * @param {Function} predicate
+ * @return {boolean}
+ */
+function deleteAuxRowsWhere_(sheet, headers, predicate) {
+  const lastRow = sheet.getLastRow();
+
+  if (lastRow < 2) {
+    return false;
+  }
+
+  const values = sheet
+    .getRange(2, 1, lastRow - 1, headers.length)
+    .getValues();
+  const restantes = values.filter((row) => !predicate(row));
+
+  if (restantes.length === values.length) {
+    return false;
+  }
+
+  sheet.getRange(2, 1, lastRow - 1, headers.length).clearContent();
+
+  if (restantes.length > 0) {
+    sheet
+      .getRange(2, 1, restantes.length, headers.length)
+      .setValues(restantes);
+  }
+
+  return true;
+}
+
+/**
+ * @param {*} value
+ * @return {boolean}
+ */
+function parseBoolean_(value) {
+  return (
+    value === true ||
+    value === 'true' ||
+    value === 'TRUE' ||
+    value === 1 ||
+    value === '1'
+  );
+}
+
+/**
+ * Grava as tarefas padrão do checklist de um serviço.
+ *
+ * @param {string} servicoId
+ * @param {Object[]} checklist
+ */
+function appendChecklistRows_(servicoId, checklist) {
+  const sheet = getAuxSheet_(CHECKLIST_SHEET_NAME, CHECKLIST_HEADERS);
+  const servico = String(servicoId || '').trim();
+  const existentes = lerAuxRows_(sheet, CHECKLIST_HEADERS)
+    .filter((row) => row.servicoId === servico)
+    .map((row) => String(row.tarefa || '').toUpperCase());
+  const rows = checklist
+    .filter((item) => !existentes.includes(item.id))
+    .map((item) => [
+      servico,
+      item.id,
+      Boolean(item.concluido),
+      item.concluidoEm || '',
+    ]);
+
+  appendAuxRows_(sheet, rows);
+}
+
+/**
+ * Remove todas as linhas relacionadas a um serviço.
+ *
+ * @param {string} servicoId
+ */
+function removerRelacionados_(servicoId) {
+  deleteAuxRowsByService_(ANEXOS_SHEET_NAME, ANEXOS_HEADERS, servicoId);
+  deleteAuxRowsByService_(CHECKLIST_SHEET_NAME, CHECKLIST_HEADERS, servicoId);
+  deleteAuxRowsByService_(REJEICOES_SHEET_NAME, REJEICOES_HEADERS, servicoId);
+}
+
+/**
+ * @param {string} name
+ * @param {string[]} headers
+ * @param {string} servicoId
+ */
+function deleteAuxRowsByService_(name, headers, servicoId) {
+  const sheet = getAuxSheet_(name, headers);
+  const lastRow = sheet.getLastRow();
+
+  if (lastRow < 2) {
+    return;
+  }
+
+  const coluna = headers.indexOf('servicoId');
+  const values = sheet
+    .getRange(2, 1, lastRow - 1, headers.length)
+    .getValues();
+  const restantes = values.filter(
+    (row) => String(row[coluna] || '').trim() !== servicoId
+  );
+
+  sheet.getRange(2, 1, lastRow - 1, headers.length).clearContent();
+
+  if (restantes.length > 0) {
+    sheet
+      .getRange(2, 1, restantes.length, headers.length)
+      .setValues(restantes);
+  }
+}
+
+/**
+ * Remove linhas de checklist de tarefas que não existem mais na configuração.
+ *
+ * @param {string[]} ids
+ */
+function limparChecklistRemovida_(ids) {
+  const permitidos = new Set(
+    (ids || []).map((id) => String(id || '').toUpperCase())
+  );
+  const sheet = getAuxSheet_(CHECKLIST_SHEET_NAME, CHECKLIST_HEADERS);
+  const coluna = CHECKLIST_HEADERS.indexOf('tarefa');
+
+  deleteAuxRowsWhere_(
+    sheet,
+    CHECKLIST_HEADERS,
+    (row) =>
+      !permitidos.has(String(row[coluna] || '').trim().toUpperCase())
+  );
+}
+
+/**
+ * @return {Object<string, Object[]>}
+ */
+function lerChecklistPorServico_() {
+  const sheet = getAuxSheet_(CHECKLIST_SHEET_NAME, CHECKLIST_HEADERS);
+  const map = {};
+
+  lerAuxRows_(sheet, CHECKLIST_HEADERS).forEach((row) => {
+    const servicoId = row.servicoId;
+
+    if (!servicoId) {
+      return;
+    }
+    if (!map[servicoId]) {
+      map[servicoId] = [];
+    }
+    map[servicoId].push({
+      id: String(row.tarefa || '').toUpperCase(),
+      concluido: parseBoolean_(row.concluido),
+      concluidoEm: row.concluidoEm || '',
+    });
+  });
+
+  return map;
+}
+
+/**
+ * @return {Object<string, Object[]>}
+ */
+function lerRejeicoesPorServico_() {
+  const sheet = getAuxSheet_(REJEICOES_SHEET_NAME, REJEICOES_HEADERS);
+  const map = {};
+
+  lerAuxRows_(sheet, REJEICOES_HEADERS).forEach((row) => {
+    const servicoId = row.servicoId;
+
+    if (!servicoId) {
+      return;
+    }
+    if (!map[servicoId]) {
+      map[servicoId] = [];
+    }
+    map[servicoId].push({
+      id: row.id,
+      motivo: row.motivo,
+      prazo: row.prazo,
+      retornoCampo: parseBoolean_(row.retornoCampo),
+      status: row.status === 'Resolvida' ? 'Resolvida' : 'Pendente',
+      criadoEm: row.criadoEm,
+      resolvidoEm: row.resolvidoEm,
+    });
+  });
+
+  return map;
+}
+
+/**
+ * @return {Object<string, Object[]>}
+ */
+function lerAnexosPorServico_() {
+  const sheet = getAuxSheet_(ANEXOS_SHEET_NAME, ANEXOS_HEADERS);
+  const map = {};
+
+  lerAuxRows_(sheet, ANEXOS_HEADERS).forEach((row) => {
+    const servicoId = row.servicoId;
+
+    if (!servicoId) {
+      return;
+    }
+    if (!map[servicoId]) {
+      map[servicoId] = [];
+    }
+    map[servicoId].push({
+      id: row.id,
+      tipo: row.tipo,
+      nome: row.nome,
+      url: row.url,
+      tamanho: Number(row.tamanho) || 0,
+      mimeType: row.mimeType,
+      criadoEm: row.criadoEm,
+    });
+  });
+
+  return map;
+}
+
+/**
+ * Acrescenta anexos, checklist e rejeições às linhas de serviços.
+ *
+ * @param {Object[]} servicos
+ * @return {Object[]}
+ */
+function anexarRelacionados_(servicos) {
+  const anexos = lerAnexosPorServico_();
+  const checklists = lerChecklistPorServico_();
+  const rejeicoes = lerRejeicoesPorServico_();
+
+  return servicos.map((servico) => ({
+    ...servico,
+    anexos: anexos[servico.id] || [],
+    checklist: normalizarChecklist_(checklists[servico.id] || []),
+    rejeicoes: rejeicoes[servico.id] || [],
+  }));
+}
+
+/**
+ * @param {Object} servico
+ * @return {Object}
+ */
+function obterServicoComRelacionados_(servico) {
+  return anexarRelacionados_([servico])[0];
+}
+
+/**
+ * Migra as antigas colunas JSON da aba Servicos para as abas relacionadas.
+ * Executa apenas quando as colunas legadas ainda existem.
+ *
+ * @param {GoogleAppsScript.Spreadsheet.Sheet} sheet
+ */
+function migrarColunasJson_(sheet) {
+  const lastColumn = sheet.getLastColumn();
+
+  if (lastColumn < 1) {
+    return;
+  }
+
+  const headers = sheet
+    .getRange(1, 1, 1, lastColumn)
+    .getValues()[0]
+    .map((value) => String(value).trim());
+  const legadas = ['anexos', 'checklist', 'rejeicoes'].filter(
+    (name) => headers.indexOf(name) !== -1
+  );
+
+  if (legadas.length === 0) {
+    return;
+  }
+
+  const idIndex = headers.indexOf('id');
+  const lastRow = sheet.getLastRow();
+  const anexos = [];
+  const checklists = [];
+  const rejeicoes = [];
+
+  if (idIndex !== -1 && lastRow >= 2) {
+    const values = sheet
+      .getRange(2, 1, lastRow - 1, lastColumn)
+      .getValues();
+
+    values.forEach((row) => {
+      const servicoId = String(row[idIndex] || '').trim();
+
+      if (!servicoId) {
+        return;
+      }
+
+      if (headers.indexOf('anexos') !== -1) {
+        parseAnexos_(row[headers.indexOf('anexos')]).forEach((anexo) => {
+          anexos.push([
+            anexo.id,
+            servicoId,
+            anexo.tipo,
+            anexo.nome,
+            anexo.url,
+            anexo.tamanho,
+            anexo.mimeType,
+            anexo.criadoEm,
+          ]);
+        });
+      }
+
+      if (headers.indexOf('checklist') !== -1) {
+        parseChecklist_(row[headers.indexOf('checklist')]).forEach((item) => {
+          checklists.push([
+            servicoId,
+            item.id,
+            Boolean(item.concluido),
+            item.concluidoEm || '',
+          ]);
+        });
+      }
+
+      if (headers.indexOf('rejeicoes') !== -1) {
+        parseRejeicoes_(row[headers.indexOf('rejeicoes')]).forEach(
+          (rejeicao) => {
+            rejeicoes.push([
+              rejeicao.id,
+              servicoId,
+              rejeicao.motivo,
+              rejeicao.prazo,
+              Boolean(rejeicao.retornoCampo),
+              rejeicao.status,
+              rejeicao.criadoEm,
+              rejeicao.resolvidoEm,
+            ]);
+          }
+        );
+      }
+    });
+  }
+
+  appendAuxRows_(
+    getAuxSheet_(ANEXOS_SHEET_NAME, ANEXOS_HEADERS),
+    anexos
+  );
+  appendAuxRows_(
+    getAuxSheet_(CHECKLIST_SHEET_NAME, CHECKLIST_HEADERS),
+    checklists
+  );
+  appendAuxRows_(
+    getAuxSheet_(REJEICOES_SHEET_NAME, REJEICOES_HEADERS),
+    rejeicoes
+  );
+
+  legadas
+    .map((name) => headers.indexOf(name) + 1)
+    .sort((a, b) => b - a)
+    .forEach((coluna) => sheet.deleteColumn(coluna));
 }
 
 /* -------------------------------------------------------------------------- */

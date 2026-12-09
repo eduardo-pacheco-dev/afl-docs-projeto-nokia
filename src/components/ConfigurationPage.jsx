@@ -16,6 +16,7 @@ import {
   Edit,
   TrashCan,
 } from '@carbon/icons-react';
+import ChecklistConfigCard from './ChecklistConfigCard.jsx';
 
 const SECTIONS = [
   {
@@ -106,6 +107,7 @@ function cloneConfig(config) {
     responsaveis: [...(config.responsaveis || [])],
     responsaveisTecnicos: [...(config.responsaveisTecnicos || [])],
     responsaveisAnalistas: [...(config.responsaveisAnalistas || [])],
+    checklist: (config.checklist || []).map((item) => ({ ...item })),
   };
 }
 
@@ -633,6 +635,16 @@ export default function ConfigurationPage({ config, services, onSave }) {
           </Tile>
         </Column>
       ))}
+
+      <Column sm={4} md={8} lg={4}>
+        <ChecklistConfigCard
+          items={draft.checklist}
+          saving={saving}
+          onChange={(checklist) =>
+            setDraft((current) => ({ ...current, checklist }))
+          }
+        />
+      </Column>
 
       <Column sm={4} md={8} lg={16}>
         <div className="config-actions">

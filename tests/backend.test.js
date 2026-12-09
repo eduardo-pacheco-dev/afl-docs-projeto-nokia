@@ -872,3 +872,264 @@ test('exclui os anexos do Drive ao excluir o serviço', () => {
   assert.equal(pastas[0].getName(), 'Gestão de Serviços - Anexos');
   assert.equal(pastas[0].folders[0].trashed, true);
 });
+
+test('grava checklist, rejeições e anexos em abas separadas', () => {
+  const gas = createGas();
+  const criado = gas.api.criarServico(VALID_PAYLOAD);
+
+  gas.api.atualizarChecklist(criado.id, 'MOS', true);
+  gas.api.adicionarRejeicao(criado.id, {
+    motivo: 'Documentação pendente',
+    prazo: '2026-12-20',
+    retornoCampo: true,
+  });
+  gas.api.anexarArquivo(criado.id, 'TSSR', {
+    nome: 'relatorio.pdf',
+    mimeType: 'application/pdf',
+    base64: Buffer.from('conteudo').toString('base64'),
+  });
+
+  const servicosSheet = gas.internals.getSheet_();
+  const servicosHeaders = servicosSheet
+    .getRange(1, 1, 1, gas.internals.HEADERS.length)
+    .getValues()[0]
+    .map((value) => String(value).trim());
+
+  assert.equal(servicosHeaders.includes('anexos'), false);
+  assert.equal(servicosHeaders.includes('checklist'), false);
+  assert.equal(servicosHeaders.includes('rejeicoes'), false);
+
+  const spreadsheet = gas.internals.getSpreadsheet_();
+
+  const checklistSheet = spreadsheet.getSheetByName('Checklist');
+  const checklistHeaders = checklistSheet
+    .getRange(1, 1, 1, 4)
+    .getValues()[0]
+    .map((value) => String(value).trim());
+  assert.equal(
+    checklistHeaders.join('|'),
+    'servicoId|tarefa|concluido|concluidoEm'
+  );
+
+  const checklistRows = checklistSheet.getRange(2, 1, 3, 4).getValues();
+  assert.equal(checklistRows[0][0], criado.id);
+  assert.equal(checklistRows[0][1], 'MOS');
+  assert.equal(parseBooleanForTest(checklistRows[0][2]), true);
+  assert.ok(checklistRows[0][3]);
+
+  const rejeicoesSheet = spreadsheet.getSheetByName('Rejeicoes');
+  const rejeicoesRows = rejeicoesSheet.getRange(2, 1, 1, 8).getValues()[0];
+  assert.equal(rejeicoesRows[1], criado.id);
+  assert.equal(rejeicoesRows[2], 'Documentação pendente');
+  assert.equal(parseBooleanForTest(rejeicoesRows[4]), true);
+
+  const anexosSheet = spreadsheet.getSheetByName('Anexos');
+  const anexosRows = anexosSheet.getRange(2, 1, 1, 8).getValues()[0];
+  assert.equal(anexosRows[1], criado.id);
+  assert.equal(anexosRows[2], 'TSSR');
+  assert.equal(anexosRows[3], 'relatorio.pdf');
+
+  const checklistCell = String(checklistRows[0][2]);
+  assert.equal(checklistCell.includes('{'), false);
+  assert.equal(String(rejeicoesRows[2]).includes('{'), false);
+});
+
+test('migra colunas JSON antigas para as abas relacionadas', () => {
+  const gas = createGas();
+  gas.api.listarServicos();
+
+  const sheet = gas.internals.getSheet_();
+  const legacyHeaders = [
+    'id',
+    'nome',
+    'descricao',
+    'categoria',
+    'responsavel',
+    'status',
+    'criticidade',
+    'criadoEm',
+    'atualizadoEm',
+    'aflCode',
+    'oc',
+    'osFamEntrega',
+    'osFamInstalacao',
+    'osFamPanoramica',
+    'responsavelTecnico',
+    'responsavelAnalista',
+    'siteId',
+    'endId',
+    'idDetentora',
+    'detentora',
+    'projeto',
+    'anexos',
+    'latitude',
+    'longitude',
+    'checklist',
+    'rejeicoes',
+  ];
+  const agora = '2026-01-10T12:00:00.000Z';
+  const anexosJson = JSON.stringify([
+    {
+      id: 'arquivo-legado',
+      tipo: 'TSSR',
+      nome: 'legado.pdf',
+      url: 'https://drive.google.com/file/d/arquivo-legado/view',
+      tamanho: 12,
+      mimeType: 'application/pdf',
+      criadoEm: agora,
+    },
+  ]);
+  const checklistJson = JSON.stringify([
+    { id: 'MOS', label: 'MOS', concluido: true, concluidoEm: agora },
+    { id: 'INSTALACAO', label: 'Instalação', concluido: false, concluidoEm: '' },
+    { id: 'RFA', label: 'RFA', concluido: false, concluidoEm: '' },
+  ]);
+  const rejeicoesJson = JSON.stringify([
+    {
+      id: 'rejeicao-legada',
+      motivo: 'Motivo legado',
+      prazo: '2026-12-31',
+      retornoCampo: true,
+      status: 'Pendente',
+      criadoEm: agora,
+      resolvidoEm: '',
+    },
+  ]);
+  const legacyRow = [
+    'servico-legado-json',
+    'Serviço Legado JSON',
+    'Descrição',
+    'Aplicação',
+    'Time',
+    'Ativo',
+    'Média',
+    agora,
+    agora,
+    '',
+    '',
+    '',
+    '',
+    '',
+    '',
+    '',
+    '',
+    '',
+    '',
+    '',
+    '',
+    anexosJson,
+    '-23.5505',
+    '-46.6333',
+    checklistJson,
+    rejeicoesJson,
+  ];
+
+  sheet.getRange(1, 1, 1, legacyHeaders.length).setValues([legacyHeaders]);
+  sheet.getRange(2, 1, 1, legacyRow.length).setValues([legacyRow]);
+
+  const servicos = gas.api.listarServicos();
+  const servico = servicos[0];
+
+  assert.equal(servico.id, 'servico-legado-json');
+  assert.equal(servico.anexos.length, 1);
+  assert.equal(servico.anexos[0].nome, 'legado.pdf');
+  assert.equal(servico.checklist.length, 3);
+  assert.equal(servico.checklist[0].concluido, true);
+  assert.equal(servico.rejeicoes.length, 1);
+  assert.equal(servico.rejeicoes[0].motivo, 'Motivo legado');
+  assert.equal(servico.rejeicoes[0].retornoCampo, true);
+
+  const headers = sheet
+    .getRange(1, 1, 1, gas.internals.HEADERS.length)
+    .getValues()[0]
+    .map((value) => String(value).trim());
+  assert.equal(headers.join('|'), gas.internals.HEADERS.join('|'));
+
+  const spreadsheet = gas.internals.getSpreadsheet_();
+  const checklistRows = spreadsheet
+    .getSheetByName('Checklist')
+    .getRange(2, 1, 1, 4)
+    .getValues()[0];
+  assert.equal(checklistRows[0], 'servico-legado-json');
+  assert.equal(checklistRows[1], 'MOS');
+  assert.equal(parseBooleanForTest(checklistRows[2]), true);
+});
+
+test('configura tarefas do checklist com ordem e exigência de anexo', () => {
+  const gas = createGas();
+  const config = gas.api.obterConfiguracoes();
+  const saved = gas.api.salvarConfiguracoes({
+    ...config,
+    checklist: [
+      { id: 'RFA', label: 'RFA', requerAnexo: false },
+      { id: 'VALIDACAO', label: 'Validação final', requerAnexo: true },
+      { id: 'MOS', label: 'MOS', requerAnexo: true },
+    ],
+  });
+
+  assert.equal(
+    saved.checklist.map((item) => item.label).join('|'),
+    'RFA|Validação final|MOS'
+  );
+  assert.equal(saved.checklist[1].requerAnexo, true);
+
+  const criado = gas.api.criarServico(VALID_PAYLOAD);
+
+  assert.equal(
+    criado.checklist.map((item) => item.label).join('|'),
+    'RFA|Validação final|MOS'
+  );
+  assert.equal(criado.checklist[1].requerAnexo, true);
+
+  expectThrows(
+    () => gas.api.atualizarChecklist(criado.id, 'VALIDACAO', true),
+    /Anexe um documento/
+  );
+
+  gas.api.anexarArquivo(criado.id, 'TSSR', {
+    nome: 'documento.pdf',
+    mimeType: 'application/pdf',
+    base64: Buffer.from('x').toString('base64'),
+  });
+
+  const marcado = gas.api.atualizarChecklist(
+    criado.id,
+    'VALIDACAO',
+    true
+  );
+
+  assert.equal(marcado.checklist[1].concluido, true);
+});
+
+test('remove tarefas do checklist ao salvar a configuração', () => {
+  const gas = createGas();
+  const criado = gas.api.criarServico(VALID_PAYLOAD);
+  const config = gas.api.obterConfiguracoes();
+
+  gas.api.salvarConfiguracoes({
+    ...config,
+    checklist: [
+      { id: 'MOS', label: 'MOS', requerAnexo: false },
+      { id: 'RFA', label: 'RFA', requerAnexo: false },
+    ],
+  });
+
+  const servico = gas.api
+    .listarServicos()
+    .find((item) => item.id === criado.id);
+
+  assert.equal(
+    servico.checklist.map((item) => item.id).join('|'),
+    'MOS|RFA'
+  );
+
+  const checklistSheet = gas.internals
+    .getSpreadsheet_()
+    .getSheetByName('Checklist');
+
+  assert.equal(checklistSheet.getLastRow(), 3);
+});
+
+function parseBooleanForTest(value) {
+  return value === true || value === 'true' || value === 'TRUE';
+}

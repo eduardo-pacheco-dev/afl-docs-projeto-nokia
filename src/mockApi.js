@@ -173,6 +173,56 @@ function cloneConfig(config) {
     responsaveis: [...(config.responsaveis || [])],
     responsaveisTecnicos: [...(config.responsaveisTecnicos || [])],
     responsaveisAnalistas: [...(config.responsaveisAnalistas || [])],
+    checklist: (config.checklist || []).map((item) => ({ ...item })),
+  };
+}
+
+function gerarIdTarefa(label, usados) {
+  const base =
+    String(label || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toUpperCase()
+      .replace(/[^A-Z0-9]+/g, '_')
+      .replace(/^_+|_+$/g, '') || 'TAREFA';
+  let id = base;
+  let contador = 1;
+
+  while (usados.indexOf(id) !== -1) {
+    contador += 1;
+    id = `${base}_${contador}`;
+  }
+
+  return id;
+}
+
+function normalizarItemChecklist(item, usados) {
+  const objeto = item && typeof item === 'object';
+  const label = String(
+    objeto ? item.label || item.valor || '' : item || ''
+  ).trim();
+
+  if (!label) {
+    return null;
+  }
+
+  let id = String(objeto && item.id ? item.id : '')
+    .trim()
+    .toUpperCase();
+
+  if (!id) {
+    id = gerarIdTarefa(label, usados);
+  }
+  if (usados.indexOf(id) !== -1) {
+    id = gerarIdTarefa(label, usados);
+  }
+
+  usados.push(id);
+
+  return {
+    id,
+    label,
+    requerAnexo: Boolean(objeto && item.requerAnexo),
   };
 }
 
@@ -197,6 +247,13 @@ function readConfig() {
           padrao[tipo] = parsed[tipo];
         }
       });
+
+      if (Array.isArray(parsed.checklist)) {
+        const usados = [];
+        padrao.checklist = parsed.checklist
+          .map((item) => normalizarItemChecklist(item, usados))
+          .filter(Boolean);
+      }
     }
   } catch (error) {
     // Mantém os valores padrão.
@@ -221,14 +278,53 @@ const CONFIG_LABELS = {
   responsaveis: 'Responsáveis',
   responsaveisTecnicos: 'Responsáveis técnicos',
   responsaveisAnalistas: 'Responsáveis analistas',
+  checklist: 'Checklist',
 };
 const CONFIG_OBRIGATORIOS = ['categorias', 'status', 'criticidades'];
 const CONFIG_EM_USO = ['categorias', 'status', 'criticidades', 'projetos'];
+
+function normalizeConfigChecklist(value) {
+  const itens = Array.isArray(value) ? value : [];
+  const usados = [];
+  const vistos = new Set();
+  const resultado = [];
+
+  itens.forEach((item) => {
+    const normalizado = normalizarItemChecklist(item, usados);
+
+    if (!normalizado) {
+      return;
+    }
+    if (normalizado.label.length > 80) {
+      throw new Error(
+        'As tarefas do checklist devem ter no máximo 80 caracteres.'
+      );
+    }
+
+    const chave = normalizado.label.toLocaleLowerCase('pt-BR');
+
+    if (vistos.has(chave)) {
+      throw new Error(
+        `A tarefa "${normalizado.label}" está duplicada em Checklist.`
+      );
+    }
+
+    vistos.add(chave);
+    resultado.push(normalizado);
+  });
+
+  return resultado;
+}
 
 function normalizeConfig(config) {
   const normalizada = {};
 
   Object.keys(CONFIG_LABELS).forEach((tipo) => {
+    if (tipo === 'checklist') {
+      normalizada[tipo] = normalizeConfigChecklist(config && config[tipo]);
+      return;
+    }
+
     const values = Array.isArray(config && config[tipo]) ? config[tipo] : [];
     const seen = new Set();
     const result = [];
@@ -276,19 +372,20 @@ function createId() {
   return `svc-${Date.now()}-${Math.random().toString(16).slice(2)}`;
 }
 
-function defaultChecklist() {
-  return CHECKLIST_ITEMS.map((item) => ({
+function defaultChecklist(config = readConfig()) {
+  return (config.checklist || []).map((item) => ({
     id: item.id,
     label: item.label,
+    requerAnexo: Boolean(item.requerAnexo),
     concluido: false,
     concluidoEm: '',
   }));
 }
 
-function normalizeChecklist(value) {
+function normalizeChecklist(value, config = readConfig()) {
   const existentes = Array.isArray(value) ? value : [];
 
-  return CHECKLIST_ITEMS.map((item) => {
+  return (config.checklist || []).map((item) => {
     const encontrado = existentes.find(
       (atual) => atual && atual.id === item.id
     );
@@ -296,6 +393,7 @@ function normalizeChecklist(value) {
     return {
       id: item.id,
       label: item.label,
+      requerAnexo: Boolean(item.requerAnexo),
       concluido: Boolean(encontrado && encontrado.concluido),
       concluidoEm:
         encontrado && encontrado.concluido
@@ -422,19 +520,27 @@ export const mockApi = {
   },
 
   async listar() {
+    const config = readConfig();
+
     return delay(
-      read().slice().sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
+      read()
+        .map((service) => ({
+          ...service,
+          checklist: normalizeChecklist(service.checklist, config),
+        }))
+        .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
     );
   },
 
   async criar(payload) {
     const services = read();
+    const config = readConfig();
     const now = new Date().toISOString();
     const service = {
       id: createId(),
       ...normalize(payload),
       anexos: [],
-      checklist: defaultChecklist(),
+      checklist: defaultChecklist(config),
       rejeicoes: [],
       criadoEm: now,
       atualizadoEm: now,
@@ -452,9 +558,11 @@ export const mockApi = {
       throw new Error('Serviço não encontrado. Atualize a página e tente novamente.');
     }
 
+    const config = readConfig();
     const updated = {
       ...services[index],
       ...normalize(payload),
+      checklist: normalizeChecklist(services[index].checklist, config),
       atualizadoEm: new Date().toISOString(),
     };
 
@@ -552,8 +660,12 @@ export const mockApi = {
 
   async atualizarChecklist(servicoId, itemId, concluido) {
     const tarefaId = String(itemId || '').trim().toUpperCase();
+    const config = readConfig();
+    const itemConfig = (config.checklist || []).find(
+      (item) => item.id === tarefaId
+    );
 
-    if (!CHECKLIST_ITEMS.some((item) => item.id === tarefaId)) {
+    if (!itemConfig) {
       throw new Error('Tarefa de checklist inválida.');
     }
 
@@ -565,15 +677,25 @@ export const mockApi = {
     }
 
     const service = services[index];
+    const temAnexo =
+      Array.isArray(service.anexos) && service.anexos.length > 0;
+
+    if (concluido && itemConfig.requerAnexo && !temAnexo) {
+      throw new Error(
+        'Anexe um documento ao serviço antes de concluir esta tarefa do checklist.'
+      );
+    }
+
     const agora = new Date().toISOString();
-    const checklist = normalizeChecklist(service.checklist).map((item) =>
-      item.id === tarefaId
-        ? {
-            ...item,
-            concluido: Boolean(concluido),
-            concluidoEm: concluido ? agora : '',
-          }
-        : item
+    const checklist = normalizeChecklist(service.checklist, config).map(
+      (item) =>
+        item.id === tarefaId
+          ? {
+              ...item,
+              concluido: Boolean(concluido),
+              concluidoEm: concluido ? agora : '',
+            }
+          : item
     );
     const updated = {
       ...service,
