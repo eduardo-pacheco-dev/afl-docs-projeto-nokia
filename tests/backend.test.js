@@ -21,6 +21,8 @@ const VALID_PAYLOAD = {
   endId: 'END-001',
   idDetentora: 'DET-001',
   detentora: 'Detentora de Teste',
+  timeAvaliacao: 'DEC',
+  dataInicioPlanejada: '2026-12-07',
 };
 
 function expectThrows(fn, pattern) {
@@ -278,6 +280,74 @@ test('rejeita OC duplicada no cadastro e na edição', () => {
   assert.equal(gas.api.listarServicos().length, 4);
 });
 
+test('persiste o time de avaliação e rejeita valor inválido', () => {
+  const gas = createGas();
+  const criado = gas.api.criarServico({
+    ...VALID_PAYLOAD,
+    timeAvaliacao: ' afl ',
+  });
+
+  assert.equal(criado.timeAvaliacao, 'AFL');
+  assert.equal(gas.api.listarServicos()[0].timeAvaliacao, 'AFL');
+
+  const limpo = gas.api.atualizarServico(criado.id, {
+    ...VALID_PAYLOAD,
+    timeAvaliacao: '',
+  });
+
+  assert.equal(limpo.timeAvaliacao, '');
+
+  expectThrows(
+    () =>
+      gas.api.criarServico({
+        ...VALID_PAYLOAD,
+        oc: 'OC-OUTRA',
+        timeAvaliacao: 'XYZ',
+      }),
+    /time de avaliação/
+  );
+});
+
+test('persiste a data planejada de início e rejeita data inválida', () => {
+  const gas = createGas();
+  const criado = gas.api.criarServico({
+    ...VALID_PAYLOAD,
+    dataInicioPlanejada: '2026-12-07',
+  });
+
+  assert.equal(criado.dataInicioPlanejada, '2026-12-07');
+  assert.equal(
+    gas.api.listarServicos()[0].dataInicioPlanejada,
+    '2026-12-07'
+  );
+
+  const limpa = gas.api.atualizarServico(criado.id, {
+    ...VALID_PAYLOAD,
+    dataInicioPlanejada: '',
+  });
+
+  assert.equal(limpa.dataInicioPlanejada, '');
+
+  expectThrows(
+    () =>
+      gas.api.criarServico({
+        ...VALID_PAYLOAD,
+        oc: 'OC-DATA-1',
+        dataInicioPlanejada: '2026-02-31',
+      }),
+    /data planejada/
+  );
+  expectThrows(
+    () =>
+      gas.api.criarServico({
+        ...VALID_PAYLOAD,
+        oc: 'OC-DATA-2',
+        dataInicioPlanejada: '07/12/2026',
+      }),
+    /data planejada/
+  );
+});
+
 test('persiste os responsáveis técnico e analista', () => {
   const gas = createGas();
 
@@ -396,14 +466,19 @@ test('cria o checklist padrão e persiste as marcações', () => {
     'MOS:false|INSTALACAO:false|RFA:false'
   );
 
-  const comMos = gas.api.atualizarChecklist(criado.id, 'MOS', true);
+  const comMos = gas.api.atualizarChecklist(
+    criado.id,
+    'MOS',
+    true,
+    '2026-12-01T12:00:00.000Z'
+  );
 
   assert.equal(comMos.checklist[0].concluido, true);
-  assert.ok(comMos.checklist[0].concluidoEm);
+  assert.equal(comMos.checklist[0].concluidoEm, '2026-12-01T12:00:00.000Z');
 
   const salvo = gas.api.listarServicos()[0];
   assert.equal(salvo.checklist[0].concluido, true);
-  assert.ok(salvo.checklist[0].concluidoEm);
+  assert.equal(salvo.checklist[0].concluidoEm, '2026-12-01T12:00:00.000Z');
 
   const atualizado = gas.api.atualizarServico(criado.id, {
     ...VALID_PAYLOAD,
@@ -430,6 +505,16 @@ test('rejeita tarefa de checklist inválida', () => {
   expectThrows(
     () => gas.api.atualizarChecklist('nao-existe', 'MOS', true),
     /não encontrado/
+  );
+  expectThrows(
+    () =>
+      gas.api.atualizarChecklist(
+        criado.id,
+        'MOS',
+        true,
+        'data-invalida'
+      ),
+    /data de conclusão/
   );
 });
 

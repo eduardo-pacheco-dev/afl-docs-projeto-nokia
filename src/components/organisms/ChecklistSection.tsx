@@ -4,10 +4,11 @@ import { Task } from '@carbon/icons-react';
 import { api } from '../../api';
 import { normalizeChecklistItems } from '../../domain/checklist';
 import type { ChecklistItem, Feedback, Service } from '../../types';
-import { formatDateTime, getErrorMessage } from '../../utils';
+import { dateOnlyToIso, formatDateTime, getErrorMessage } from '../../utils';
 import DetailsCard from '../atoms/DetailsCard';
 import FeedbackNotice from '../atoms/FeedbackNotice';
 import ChecklistAttachmentModal from './ChecklistAttachmentModal';
+import ChecklistCompleteModal from './ChecklistCompleteModal';
 
 export interface ChecklistSectionProps {
   service: Service;
@@ -25,6 +26,10 @@ export default function ChecklistSection({
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [pendingAttachment, setPendingAttachment] =
     useState<ChecklistItem | null>(null);
+  const [pendingComplete, setPendingComplete] =
+    useState<ChecklistItem | null>(null);
+  const [completing, setCompleting] = useState(false);
+  const [completeError, setCompleteError] = useState('');
   const checklist = normalizeChecklistItems(service.checklist);
   const concluidos = checklist.filter((item) => item.concluido).length;
   const temExigenciaAnexo = checklist.some(
@@ -36,13 +41,19 @@ export default function ChecklistSection({
       return;
     }
 
-    if (
-      checked &&
-      item.requerAnexo &&
-      (!Array.isArray(service.anexos) || service.anexos.length === 0)
-    ) {
+    if (checked) {
       setFeedback(null);
-      setPendingAttachment(item);
+
+      if (
+        item.requerAnexo &&
+        (!Array.isArray(service.anexos) || service.anexos.length === 0)
+      ) {
+        setPendingAttachment(item);
+        return;
+      }
+
+      setCompleteError('');
+      setPendingComplete(item);
       return;
     }
 
@@ -53,20 +64,11 @@ export default function ChecklistSection({
       const updated = await api.atualizarChecklist(
         service.id,
         item.id,
-        checked
+        false
       );
 
       onUpdated(updated);
     } catch (error) {
-      if (
-        checked &&
-        getErrorMessage(error, '').includes('Anexe um documento')
-      ) {
-        setFeedback(null);
-        setPendingAttachment(item);
-        return;
-      }
-
       setFeedback({
         kind: 'error',
         title: 'Não foi possível atualizar a timeline',
@@ -80,7 +82,34 @@ export default function ChecklistSection({
     }
   };
 
-  const handleAttachComplete = async () => {
+  const handleConfirmComplete = async (data: string) => {
+    if (!pendingComplete || completing) {
+      return;
+    }
+
+    setCompleting(true);
+    setCompleteError('');
+
+    try {
+      const updated = await api.atualizarChecklist(
+        service.id,
+        pendingComplete.id,
+        true,
+        dateOnlyToIso(data)
+      );
+
+      onUpdated(updated);
+      setPendingComplete(null);
+    } catch (error) {
+      setCompleteError(
+        getErrorMessage(error, 'Tente novamente em alguns instantes.')
+      );
+    } finally {
+      setCompleting(false);
+    }
+  };
+
+  const handleAttachComplete = async (data: string) => {
     if (!pendingAttachment) {
       return;
     }
@@ -88,7 +117,8 @@ export default function ChecklistSection({
     const updated = await api.atualizarChecklist(
       service.id,
       pendingAttachment.id,
-      true
+      true,
+      dateOnlyToIso(data)
     );
 
     onUpdated(updated);
@@ -160,6 +190,18 @@ export default function ChecklistSection({
         onClose={() => setPendingAttachment(null)}
         onUploaded={onUpdated}
         onComplete={handleAttachComplete}
+      />
+
+      <ChecklistCompleteModal
+        open={Boolean(pendingComplete)}
+        item={pendingComplete}
+        saving={completing}
+        error={completeError}
+        onClose={() => {
+          setPendingComplete(null);
+          setCompleteError('');
+        }}
+        onConfirm={handleConfirmComplete}
       />
     </>
   );

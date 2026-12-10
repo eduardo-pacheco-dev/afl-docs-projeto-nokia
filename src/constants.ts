@@ -23,6 +23,8 @@ export const STATUS = [
 
 export const CRITICIDADES = ['Alta', 'Média', 'Baixa'];
 
+export const TIMES_AVALIACAO = ['DEC', 'AFL'];
+
 export const STATUS_TAG_TYPE: Record<string, TagType> = {
   Ativo: 'green',
   'Em manutenção': 'blue',
@@ -123,6 +125,8 @@ export const EMPTY_SERVICE: ServiceFormState = {
   idDetentora: '',
   detentora: '',
   projeto: '',
+  timeAvaliacao: '',
+  dataInicioPlanejada: '',
   latitude: '',
   longitude: '',
 };

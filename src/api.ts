@@ -102,16 +102,23 @@ export const api = {
   atualizarChecklist(
     servicoId: string,
     itemId: string,
-    concluido: boolean
+    concluido: boolean,
+    concluidoEm?: string
   ): Promise<Service> {
     return isAppsScript
       ? callAppsScript<Service>(
           'atualizarChecklist',
           servicoId,
           itemId,
-          concluido
+          concluido,
+          concluidoEm || ''
         )
-      : mockApi.atualizarChecklist(servicoId, itemId, concluido);
+      : mockApi.atualizarChecklist(
+          servicoId,
+          itemId,
+          concluido,
+          concluidoEm
+        );
   },
 
   adicionarRejeicao(

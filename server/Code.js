@@ -106,6 +106,8 @@ const HEADERS = [
   'longitude',
   // Novas colunas entram sempre no fim para não deslocar dados existentes.
   'rom',
+  'timeAvaliacao',
+  'dataInicioPlanejada',
 ];
 
 const CHECKLIST_ITENS = [
@@ -137,6 +139,7 @@ const CATEGORIAS = [
 
 const STATUS = ['Ativo', 'Em manutenção', 'Em desenvolvimento', 'Inativo'];
 const CRITICIDADES = ['Alta', 'Média', 'Baixa'];
+const TIMES_AVALIACAO = ['DEC', 'AFL'];
 
 /**
  * Ponto de entrada do web app.
@@ -514,9 +517,10 @@ function removerAnexo(servicoId, anexoId) {
  * @param {string} servicoId ID do serviço.
  * @param {string} itemId ID da tarefa (MOS, INSTALACAO ou RFA).
  * @param {boolean} concluido Novo estado da tarefa.
+ * @param {string} [concluidoEm] Data/hora ISO da conclusão (padrão: agora).
  * @return {Object} Serviço atualizado.
  */
-function atualizarChecklist(servicoId, itemId, concluido) {
+function atualizarChecklist(servicoId, itemId, concluido, concluidoEm) {
   const serviceId = String(servicoId || '').trim();
   const tarefaId = String(itemId || '').trim().toUpperCase();
   const marcado = concluido === true || concluido === 'true';
@@ -558,6 +562,9 @@ function atualizarChecklist(servicoId, itemId, concluido) {
     }
 
     const agora = new Date().toISOString();
+    const dataConclusao = marcado
+      ? normalizarConcluidoEm_(concluidoEm, agora)
+      : '';
     const checklistSheet = getAuxSheet_(
       CHECKLIST_SHEET_NAME,
       CHECKLIST_HEADERS
@@ -575,7 +582,7 @@ function atualizarChecklist(servicoId, itemId, concluido) {
         String(row[tarefaColuna] || '').trim().toUpperCase() === tarefaId,
       {
         concluido: marcado,
-        concluidoEm: marcado ? agora : '',
+        concluidoEm: dataConclusao,
       }
     );
 
@@ -954,6 +961,62 @@ function normalizarPrazo_(value) {
 }
 
 /**
+ * Valida a data planejada de início no formato AAAA-MM-DD. Retorna string
+ * vazia quando não informada.
+ *
+ * @param {*} value
+ * @return {string}
+ */
+function normalizarDataPlanejada_(value) {
+  const texto = normalizeText_(value);
+
+  if (!texto) {
+    return '';
+  }
+
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(texto)) {
+    throw new Error('Informe uma data planejada de início válida.');
+  }
+
+  const [ano, mes, dia] = texto.split('-').map(Number);
+  const data = new Date(Date.UTC(ano, mes - 1, dia));
+
+  if (
+    data.getUTCFullYear() !== ano ||
+    data.getUTCMonth() !== mes - 1 ||
+    data.getUTCDate() !== dia
+  ) {
+    throw new Error('Informe uma data planejada de início válida.');
+  }
+
+  return texto;
+}
+
+/**
+ * Normaliza a data de conclusão de uma tarefa do checklist. Aceita uma data
+ * ISO completa ou AAAA-MM-DD; quando vazia usa o instante informado como padrão.
+ *
+ * @param {*} value
+ * @param {string} padrao
+ * @return {string}
+ */
+function normalizarConcluidoEm_(value, padrao) {
+  const texto = normalizeText_(value);
+
+  if (!texto) {
+    return padrao;
+  }
+
+  const data = new Date(texto);
+
+  if (Number.isNaN(data.getTime())) {
+    throw new Error('Informe uma data de conclusão válida.');
+  }
+
+  return data.toISOString();
+}
+
+/**
  * Retorna o checklist padrão de um serviço.
  *
  * @return {Object[]}
@@ -1307,6 +1370,8 @@ function formatarColunasTexto_(sheet) {
     'siteId',
     'endId',
     'idDetentora',
+    'timeAvaliacao',
+    'dataInicioPlanejada',
     'latitude',
     'longitude',
   ];
@@ -2452,6 +2517,10 @@ function normalizePayload_(payload) {
   const idDetentora = normalizeText_(payload.idDetentora).slice(0, 80);
   const detentora = normalizeText_(payload.detentora).slice(0, 120);
   const projeto = normalizeText_(payload.projeto).slice(0, 120);
+  const timeAvaliacao = normalizeText_(payload.timeAvaliacao).toUpperCase();
+  const dataInicioPlanejada = normalizarDataPlanejada_(
+    payload.dataInicioPlanejada
+  );
   const latitude = normalizarCoordenada_(payload.latitude, 90, 'latitude', 'lat');
   const longitude = normalizarCoordenada_(
     payload.longitude,
@@ -2479,6 +2548,9 @@ function normalizePayload_(payload) {
   if (projeto && !config.projetos.includes(projeto)) {
     throw new Error('Selecione um projeto válido.');
   }
+  if (timeAvaliacao && !TIMES_AVALIACAO.includes(timeAvaliacao)) {
+    throw new Error('Selecione um time de avaliação válido (DEC ou AFL).');
+  }
   if (Boolean(latitude) !== Boolean(longitude)) {
     throw new Error('Informe a latitude e a longitude juntas.');
   }
@@ -2503,6 +2575,8 @@ function normalizePayload_(payload) {
     idDetentora,
     detentora,
     projeto,
+    timeAvaliacao,
+    dataInicioPlanejada,
     latitude,
     longitude,
   };

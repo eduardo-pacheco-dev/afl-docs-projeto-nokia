@@ -173,6 +173,12 @@ function executarTestesBackend() {
       assertTrue_(Boolean(criado.id), 'O serviço criado deve ter id.');
       assertEqual_(criado.nome, 'Serviço de Teste', 'Nome incorreto.');
       assertEqual_(criado.status, 'Ativo', 'Status incorreto.');
+      assertEqual_(criado.timeAvaliacao, 'DEC', 'Time de avaliação incorreto.');
+      assertEqual_(
+        criado.dataInicioPlanejada,
+        '2026-12-07',
+        'Data planejada de início incorreta.'
+      );
       assertTrue_(isIsoDate_(criado.criadoEm), 'criadoEm deve ser ISO 8601.');
       assertTrue_(isIsoDate_(criado.atualizadoEm), 'atualizadoEm deve ser ISO 8601.');
 
@@ -353,12 +359,18 @@ function executarTestesBackend() {
         'A tarefa MOS deveria começar pendente.'
       );
 
-      const comMos = atualizarChecklist(criado.id, 'MOS', true);
+      const comMos = atualizarChecklist(
+        criado.id,
+        'MOS',
+        true,
+        '2026-12-01T12:00:00.000Z'
+      );
 
       assertEqual_(comMos.checklist[0].concluido, true, 'MOS não foi marcada.');
-      assertTrue_(
-        Boolean(comMos.checklist[0].concluidoEm),
-        'MOS deveria ter data de conclusão.'
+      assertEqual_(
+        comMos.checklist[0].concluidoEm,
+        '2026-12-01T12:00:00.000Z',
+        'A data de conclusão informada não foi usada.'
       );
 
       const salvo = listarServicos().find((servico) => servico.id === criado.id);
@@ -827,6 +839,8 @@ function payloadTeste_(overrides) {
       endId: 'END-TESTE',
       idDetentora: 'DET-TESTE',
       detentora: 'Detentora de Teste',
+      timeAvaliacao: 'DEC',
+      dataInicioPlanejada: '2026-12-07',
     },
     overrides || {}
   );

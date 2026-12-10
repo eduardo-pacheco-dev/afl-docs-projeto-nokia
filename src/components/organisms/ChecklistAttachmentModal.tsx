@@ -4,6 +4,7 @@ import {
   Modal,
   Select,
   SelectItem,
+  TextInput,
 } from '@carbon/react';
 import { Attachment } from '@carbon/icons-react';
 import { api } from '../../api';
@@ -14,7 +15,12 @@ import {
 } from '../../constants';
 import { useUploadProgress } from '../../hooks/useUploadProgress';
 import type { ChecklistItem, Service } from '../../types';
-import { formatFileSize, getErrorMessage, readFileAsBase64 } from '../../utils';
+import {
+  formatFileSize,
+  getErrorMessage,
+  readFileAsBase64,
+  todayIso,
+} from '../../utils';
 import FeedbackNotice from '../atoms/FeedbackNotice';
 import AttachmentUploadProgress from '../molecules/AttachmentUploadProgress';
 import type { Feedback } from '../../types';
@@ -25,7 +31,7 @@ export interface ChecklistAttachmentModalProps {
   servicoId: string;
   onClose: () => void;
   onUploaded: (service: Service) => void;
-  onComplete: () => Promise<void>;
+  onComplete: (data: string) => Promise<void>;
 }
 
 /**
@@ -40,6 +46,7 @@ export default function ChecklistAttachmentModal({
   onComplete,
 }: ChecklistAttachmentModalProps) {
   const [tipo, setTipo] = useState(ATTACHMENT_TYPES[0].id);
+  const [data, setData] = useState(todayIso());
   const [file, setFile] = useState<File | null>(null);
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
@@ -52,6 +59,7 @@ export default function ChecklistAttachmentModal({
   useEffect(() => {
     if (open) {
       setTipo(ATTACHMENT_TYPES[0].id);
+      setData(todayIso());
       setFile(null);
       setSaving(false);
       setFeedback(null);
@@ -87,7 +95,7 @@ export default function ChecklistAttachmentModal({
   const handleSubmit = async (event?: { preventDefault?: () => void }) => {
     event?.preventDefault?.();
 
-    if (!file || saving) {
+    if (!file || !data || saving) {
       return;
     }
 
@@ -107,7 +115,7 @@ export default function ChecklistAttachmentModal({
 
       complete();
       onUploaded(updated);
-      await onComplete();
+      await onComplete(data);
       onClose();
     } catch (caught) {
       reset();
@@ -137,7 +145,7 @@ export default function ChecklistAttachmentModal({
         }
       }}
       onRequestSubmit={handleSubmit}
-      primaryButtonDisabled={!file || saving}
+      primaryButtonDisabled={!file || !data || saving}
       hasScrollingContent
       size="sm"
       selectorPrimaryFocus="#checklist-anexo-tipo"
@@ -154,6 +162,16 @@ export default function ChecklistAttachmentModal({
             onClose={() => setFeedback(null)}
           />
         )}
+
+        <TextInput
+          id="checklist-anexo-data-conclusao"
+          type="date"
+          labelText="Data de conclusão"
+          value={data}
+          onChange={(event) => setData(event.target.value)}
+          disabled={saving}
+          required
+        />
 
         <Select
           id="checklist-anexo-tipo"

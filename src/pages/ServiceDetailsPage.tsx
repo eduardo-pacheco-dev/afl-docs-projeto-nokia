@@ -11,6 +11,7 @@ import {
   Tile,
 } from '@carbon/react';
 import {
+  Calendar,
   Code,
   Document,
   Edit,
@@ -22,7 +23,13 @@ import {
   UserMultiple,
 } from '@carbon/icons-react';
 import type { AppConfig, Service } from '../types';
-import { formatCoordinateDMS, formatDateTime } from '../utils';
+import { buildBaseline } from '../domain/baseline';
+import { normalizeChecklistItems } from '../domain/checklist';
+import {
+  formatCoordinateDMS,
+  formatDateOnly,
+  formatDateTime,
+} from '../utils';
 import DetailsCard from '../components/atoms/DetailsCard';
 import DetailItem from '../components/atoms/DetailItem';
 import MetaItem from '../components/atoms/MetaItem';
@@ -30,6 +37,7 @@ import ScreenLoader from '../components/atoms/ScreenLoader';
 import StatusTag from '../components/atoms/StatusTag';
 import CriticidadeTag from '../components/atoms/CriticidadeTag';
 import AttachmentsSection from '../components/organisms/AttachmentsSection';
+import BaselineList from '../components/molecules/BaselineList';
 import ChecklistSection from '../components/organisms/ChecklistSection';
 import CommentsSection from '../components/organisms/CommentsSection';
 import EditableSection from '../components/organisms/EditableSection';
@@ -66,6 +74,12 @@ export default function ServiceDetailsPage({
   const mapLink = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
     mapQuery
   )}`;
+  const baseline = service
+    ? buildBaseline(
+        normalizeChecklistItems(service.checklist),
+        service.dataInicioPlanejada || ''
+      )
+    : [];
 
   return (
     <>
@@ -128,6 +142,10 @@ export default function ServiceDetailsPage({
                   value={service.categoria}
                 />
                 <MetaItem label="Projeto" value={service.projeto} />
+                <MetaItem
+                  label="Time de avaliação"
+                  value={service.timeAvaliacao}
+                />
                 <MetaItem
                   label="Detentora"
                   value={service.detentora}
@@ -371,6 +389,45 @@ export default function ServiceDetailsPage({
                     <p className="details-description">
                       Coordenadas não cadastradas. Edite o serviço para
                       informar a latitude e a longitude do site.
+                    </p>
+                  )}
+                </EditableSection>
+
+                <EditableSection
+                  service={service}
+                  title="Planejamento"
+                  icon={Calendar}
+                  onUpdated={onServiceUpdated}
+                  fields={[
+                    {
+                      name: 'dataInicioPlanejada',
+                      label: 'Data planejada de início',
+                      type: 'date',
+                      helperText:
+                        'A baseline é calculada em dias úteis a partir desta data, usando o SLA de cada tarefa do checklist.',
+                    },
+                  ]}
+                >
+                  {service.dataInicioPlanejada ? (
+                    <>
+                      <p className="planning-start">
+                        Início planejado:{' '}
+                        <strong>
+                          {formatDateOnly(service.dataInicioPlanejada)}
+                        </strong>
+                      </p>
+                      {baseline.length > 0 ? (
+                        <BaselineList tasks={baseline} />
+                      ) : (
+                        <p className="details-description">
+                          Nenhuma tarefa no checklist para planejar.
+                        </p>
+                      )}
+                    </>
+                  ) : (
+                    <p className="details-description">
+                      Defina a data planejada de início para gerar a baseline
+                      do checklist.
                     </p>
                   )}
                 </EditableSection>

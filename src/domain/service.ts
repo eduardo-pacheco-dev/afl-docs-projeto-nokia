@@ -50,6 +50,8 @@ export function serviceToFormState(service: Service): ServiceFormState {
     idDetentora: service.idDetentora || '',
     detentora: service.detentora || '',
     projeto: service.projeto || '',
+    timeAvaliacao: service.timeAvaliacao || '',
+    dataInicioPlanejada: service.dataInicioPlanejada || '',
     latitude: service.latitude || '',
     longitude: service.longitude || '',
   };
@@ -121,6 +123,8 @@ export function toServicePayload(form: ServiceFormState): ServicePayload {
     idDetentora: form.idDetentora.trim(),
     detentora: form.detentora.trim(),
     projeto: form.projeto.trim(),
+    timeAvaliacao: form.timeAvaliacao,
+    dataInicioPlanejada: form.dataInicioPlanejada,
     latitude:
       latitude === null || !Number.isFinite(latitude)
         ? form.latitude.trim()

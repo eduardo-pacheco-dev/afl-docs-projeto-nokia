@@ -601,17 +601,55 @@ body {
   gap: spacing.$spacing-05;
 }
 
-.section-form__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: spacing.$spacing-03;
-  margin-block-start: spacing.$spacing-05;
-}
-
 .details-description {
   @include type.type-style('body-01');
 
   margin: 0;
+}
+
+.planning-start {
+  @include type.type-style('body-01');
+
+  margin: 0 0 spacing.$spacing-04;
+}
+
+.baseline-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-block-start: 1px solid colors.$gray-20;
+}
+
+.baseline-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: spacing.$spacing-03;
+  padding-block: spacing.$spacing-03;
+  border-block-end: 1px solid colors.$gray-20;
+}
+
+.baseline-item__label {
+  @include type.type-style('body-compact-01');
+
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.baseline-item__dates {
+  @include type.type-style('label-01');
+
+  color: colors.$gray-90;
+  white-space: nowrap;
+}
+
+.baseline-item__sla {
+  @include type.type-style('label-01');
+
+  color: colors.$gray-70;
+  white-space: nowrap;
 }
 
 .details-list {
@@ -728,6 +766,18 @@ body {
 }
 
 .checklist-attachment-modal__text {
+  @include type.type-style('body-01');
+
+  margin: 0;
+}
+
+.checklist-complete-modal {
+  display: flex;
+  flex-direction: column;
+  gap: spacing.$spacing-05;
+}
+
+.checklist-complete-modal__text {
   @include type.type-style('body-01');
 
   margin: 0;
@@ -1066,6 +1116,10 @@ body {
   }
 
   .attachments-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .baseline-item {
     grid-template-columns: 1fr;
   }
 

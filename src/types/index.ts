@@ -82,6 +82,8 @@ export interface ServicePayload {
   idDetentora: string;
   detentora: string;
   projeto: string;
+  timeAvaliacao: string;
+  dataInicioPlanejada: string;
   latitude: string;
   longitude: string;
 }

@@ -5,6 +5,7 @@ import {
   TextArea,
   TextInput,
 } from '@carbon/react';
+import { TIMES_AVALIACAO } from '../../../constants';
 import type {
   AppConfig,
   ServiceFormErrors,
@@ -118,19 +119,34 @@ export default function GeneralStep({
         />
       </div>
 
-      <Select
-        id="servico-projeto"
-        labelText="Projeto (opcional)"
-        value={form.projeto}
-        onChange={updateField('projeto')}
-        helperText="Os projetos são gerenciados na página de configurações."
-        disabled={saving}
-      >
-        <SelectItem value="" text="Sem projeto" />
-        {projetos.map((projeto) => (
-          <SelectItem key={projeto} value={projeto} text={projeto} />
-        ))}
-      </Select>
+      <div className="form-grid">
+        <Select
+          id="servico-projeto"
+          labelText="Projeto (opcional)"
+          value={form.projeto}
+          onChange={updateField('projeto')}
+          helperText="Os projetos são gerenciados na página de configurações."
+          disabled={saving}
+        >
+          <SelectItem value="" text="Sem projeto" />
+          {projetos.map((projeto) => (
+            <SelectItem key={projeto} value={projeto} text={projeto} />
+          ))}
+        </Select>
+
+        <Select
+          id="servico-time-avaliacao"
+          labelText="Time de avaliação (opcional)"
+          value={form.timeAvaliacao}
+          onChange={updateField('timeAvaliacao')}
+          disabled={saving}
+        >
+          <SelectItem value="" text="Não definido" />
+          {TIMES_AVALIACAO.map((time) => (
+            <SelectItem key={time} value={time} text={time} />
+          ))}
+        </Select>
+      </div>
 
       <div className="form-grid">
         <Select
@@ -167,6 +183,16 @@ export default function GeneralStep({
           ))}
         </Select>
       </div>
+
+      <TextInput
+        id="servico-data-inicio-planejada"
+        type="date"
+        labelText="Data planejada de início (opcional)"
+        value={form.dataInicioPlanejada}
+        onChange={updateField('dataInicioPlanejada')}
+        helperText="A baseline do checklist é calculada a partir desta data, usando o SLA em dias úteis de cada tarefa."
+        disabled={saving}
+      />
     </>
   );
 }

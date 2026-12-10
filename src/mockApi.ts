@@ -1,6 +1,7 @@
 import {
   DEFAULT_CONFIG,
   EMPTY_SERVICE,
+  TIMES_AVALIACAO,
 } from './constants';
 import { CONFIG_SERVICE_FIELDS } from './domain/catalog';
 import {
@@ -22,7 +23,12 @@ import type {
   Service,
   ServicePayload,
 } from './types';
-import { parseCoordinateInput, readStorage, writeStorage } from './utils';
+import {
+  parseCoordinateInput,
+  parseIsoDate,
+  readStorage,
+  writeStorage,
+} from './utils';
 
 const STORAGE_KEY = 'gestao-servicos:mock:v1';
 const CONFIG_KEY = 'gestao-servicos:config:v1';
@@ -67,6 +73,8 @@ type BaseServiceInput = Omit<
   | 'latitude'
   | 'longitude'
   | 'rom'
+  | 'timeAvaliacao'
+  | 'dataInicioPlanejada'
 > &
   Partial<
     Pick<
@@ -77,6 +85,8 @@ type BaseServiceInput = Omit<
       | 'latitude'
       | 'longitude'
       | 'rom'
+      | 'timeAvaliacao'
+      | 'dataInicioPlanejada'
     >
   >;
 
@@ -88,6 +98,8 @@ function baseService(service: BaseServiceInput): Service {
     latitude: '',
     longitude: '',
     rom: '',
+    timeAvaliacao: '',
+    dataInicioPlanejada: '',
     ...service,
   };
 }
@@ -334,6 +346,20 @@ function normalize(payload: ServicePayload): ServicePayload {
     throw new Error('Informe a latitude e a longitude juntas.');
   }
 
+  const timeAvaliacao = String(service.timeAvaliacao || '')
+    .trim()
+    .toUpperCase();
+
+  if (timeAvaliacao && !TIMES_AVALIACAO.includes(timeAvaliacao)) {
+    throw new Error('Selecione um time de avaliação válido (DEC ou AFL).');
+  }
+
+  const dataInicioPlanejada = String(service.dataInicioPlanejada || '').trim();
+
+  if (dataInicioPlanejada && !parseIsoDate(dataInicioPlanejada)) {
+    throw new Error('Informe uma data planejada de início válida.');
+  }
+
   return {
     nome: service.nome.trim(),
     descricao: service.descricao.trim(),
@@ -354,6 +380,8 @@ function normalize(payload: ServicePayload): ServicePayload {
     idDetentora: service.idDetentora.trim(),
     detentora: service.detentora.trim(),
     projeto: service.projeto.trim(),
+    timeAvaliacao,
+    dataInicioPlanejada,
     latitude,
     longitude,
   };
@@ -575,7 +603,8 @@ export const mockApi = {
   async atualizarChecklist(
     servicoId: string,
     itemId: string,
-    concluido: boolean
+    concluido: boolean,
+    concluidoEm?: string
   ): Promise<Service> {
     const tarefaId = String(itemId || '').trim().toUpperCase();
     const config = readConfig();
@@ -600,6 +629,16 @@ export const mockApi = {
     }
 
     const agora = new Date().toISOString();
+    const dataConclusao = String(concluidoEm || '').trim();
+
+    if (concluido && dataConclusao) {
+      const parsed = new Date(dataConclusao);
+
+      if (Number.isNaN(parsed.getTime())) {
+        throw new Error('Informe uma data de conclusão válida.');
+      }
+    }
+
     const checklist = normalizeServiceChecklist(
       service.checklist,
       config
@@ -608,7 +647,11 @@ export const mockApi = {
         ? {
             ...item,
             concluido: Boolean(concluido),
-            concluidoEm: concluido ? agora : '',
+            concluidoEm: concluido
+              ? dataConclusao
+                ? new Date(dataConclusao).toISOString()
+                : agora
+              : '',
           }
         : item
     );

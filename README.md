@@ -8,7 +8,7 @@ CRUD de serviços feito com **React + TypeScript + Vite**, publicado como **web 
 - Criação e edição em modal com três etapas: **Informações gerais**, **Responsáveis e site** e **Identificadores**.
 - Página de **Configurações** para gerenciar categorias, status, criticidades, projetos, responsáveis, responsáveis técnicos, responsáveis analistas e as tarefas do checklist, com arrastar e soltar, edição inline e SLA por tarefa.
 - Página de **detalhes do serviço** com todas as informações, responsáveis, site, identificadores, datas e ações de editar/excluir.
-- **Edição inline por seção** na página de detalhes: descrição, identificadores, site e detentora, localização e responsáveis podem ser alterados no próprio cartão, sem abrir o formulário completo.
+- **Edição por seção** na página de detalhes: descrição, identificadores, site e detentora, localização e responsáveis abrem um **modal com apenas os campos da seção**, sem usar o formulário completo.
 - Seção de **anexos** no detalhe do serviço com upload para o Google Drive, organizada por tipo: **TSSR**, **DOC-D**, **DWG**, **Nota Fiscal**, **FAM Entrega**, **FAM Instalação** e **FAM Panorâmica**.
 - Campos de **latitude** e **longitude** no cadastro, aceitando decimal ou graus, e seção de **mapa** na página de detalhes com link para abrir no Google Maps.
 - A página de detalhes mostra as coordenadas em **decimal e em graus, minutos e segundos**.
@@ -158,6 +158,8 @@ O escopo `drive` (e não `drive.file`) é necessário porque `DriveApp.getFolder
 | `idDetentora` | ID Detentora (opcional) |
 | `detentora` | Detentora (opcional) |
 | `projeto` | Projeto associado (opcional) |
+| `timeAvaliacao` | Time de avaliação: `DEC` ou `AFL` (opcional) |
+| `dataInicioPlanejada` | Data planejada de início (`AAAA-MM-DD`, opcional) |
 | `latitude` | Latitude do site (opcional) |
 | `longitude` | Longitude do site (opcional) |
 | `criadoEm` | Data/hora ISO 8601 |
@@ -231,7 +233,11 @@ Latitude e longitude são opcionais e podem ser informadas em **decimal** (`-23.
 
 ### Checklist
 
-Cada serviço tem um checklist com as tarefas configuradas em **Configurações**, exibido como uma **timeline vertical**. Cada tarefa tem um **SLA em dias úteis**, configurado na página de configurações. Clique em uma etapa para marcar ou desmarcar a tarefa; ao concluir, a data é registrada e o resumo é atualizado. Tarefas marcadas com **Exige anexo** só podem ser concluídas quando o serviço tiver pelo menos um documento anexado: ao clicar na etapa, o app abre um **modal para anexar o documento** e, após o upload, conclui a tarefa automaticamente. O estado fica na aba `Checklist`, uma linha por tarefa, e é preservado ao editar o serviço.
+Cada serviço tem um checklist com as tarefas configuradas em **Configurações**, exibido como uma **timeline vertical**. Cada tarefa tem um **SLA em dias úteis**, configurado na página de configurações. Clique em uma etapa para marcar ou desmarcar a tarefa. Ao concluir, um **modal pede a data de conclusão** — preenchida com o dia atual e editável. Tarefas marcadas com **Exige anexo** só podem ser concluídas quando o serviço tiver pelo menos um documento anexado: ao clicar na etapa, o app abre o **modal para anexar o documento**, que também permite ajustar a data de conclusão antes de concluir a tarefa. O estado fica na aba `Checklist`, uma linha por tarefa, e é preservado ao editar o serviço.
+
+### Planejamento e baseline
+
+O serviço tem uma **data planejada de início** (opcional, no cadastro e no cartão **Planejamento** da página de detalhes). A partir dela o app monta a **baseline** do checklist: cada tarefa começa no primeiro dia útil após o término da anterior e dura o seu **SLA em dias úteis**, exibindo início, fim e SLA de cada etapa. Sábados e domingos são desconsiderados. A baseline é recalculada sempre que a data ou o SLA das tarefas mudam.
 
 ### Rejeições
 

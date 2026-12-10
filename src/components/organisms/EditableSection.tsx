@@ -1,8 +1,9 @@
-import { useState, type ComponentType, type FormEvent, type ReactNode } from 'react';
+import { useState, type ComponentType, type ReactNode } from 'react';
 import {
   Button,
   ComboBox,
   InlineNotification,
+  Modal,
   TextArea,
   TextInput,
 } from '@carbon/react';
@@ -26,6 +27,7 @@ import DetailsCard from '../atoms/DetailsCard';
 export interface EditableSectionField {
   name: ServiceFormField;
   label: string;
+  type?: string;
   placeholder?: string;
   helperText?: string;
   maxLength?: number;
@@ -46,8 +48,8 @@ export interface EditableSectionProps {
 }
 
 /**
- * Cartão de detalhes com edição inline. Ao editar, apenas os campos da seção
- * são alterados; os demais valores do serviço são preservados.
+ * Cartão de detalhes cuja edição abre um modal com os campos da seção. Apenas
+ * os campos da seção são alterados; os demais valores são preservados.
  */
 export default function EditableSection({
   service,
@@ -93,9 +95,7 @@ export default function EditableSection({
     });
   };
 
-  const handleSubmit = async (event?: FormEvent) => {
-    event?.preventDefault();
-
+  const handleSubmit = async () => {
     if (saving) {
       return;
     }
@@ -176,6 +176,7 @@ export default function EditableSection({
       <TextInput
         key={field.name}
         id={id}
+        type={field.type || 'text'}
         labelText={field.label}
         placeholder={field.placeholder}
         helperText={field.helperText}
@@ -190,62 +191,53 @@ export default function EditableSection({
   };
 
   return (
-    <DetailsCard
-      title={title}
-      icon={icon}
-      action={
-        editing ? undefined : (
-          <Button
-            kind="ghost"
-            size="sm"
-            renderIcon={Edit}
-            onClick={startEditing}
-          >
-            Editar
-          </Button>
-        )
-      }
-    >
-      {editing ? (
-        <form
-          className="section-form"
-          onSubmit={(event) => {
-            void handleSubmit(event);
-          }}
-        >
-          {error && (
-            <InlineNotification
-              className="section-form__notification"
-              kind="error"
-              lowContrast
-              hideCloseButton
-              title="Não foi possível salvar"
-              subtitle={error}
-            />
-          )}
-
-          <div className="section-form__fields">
-            {fields.map(renderField)}
-          </div>
-
-          <div className="section-form__actions">
-            <Button kind="primary" size="sm" type="submit" disabled={saving}>
-              {saving ? 'Salvando…' : 'Salvar'}
-            </Button>
+    <>
+      <DetailsCard
+        title={title}
+        icon={icon}
+        action={
+          editing ? undefined : (
             <Button
-              kind="secondary"
+              kind="ghost"
               size="sm"
-              type="button"
-              onClick={cancelEditing}
-              disabled={saving}
+              renderIcon={Edit}
+              onClick={startEditing}
             >
-              Cancelar
+              Editar
             </Button>
-          </div>
-        </form>
-      ) : (
-        children
-      )}
-    </DetailsCard>
+          )
+        }
+      >
+        {children}
+      </DetailsCard>
+
+      <Modal
+        open={editing}
+        modalLabel="Editar"
+        modalHeading={title}
+        primaryButtonText={saving ? 'Salvando…' : 'Salvar'}
+        secondaryButtonText="Cancelar"
+        onRequestSubmit={() => {
+          void handleSubmit();
+        }}
+        onRequestClose={cancelEditing}
+        primaryButtonDisabled={saving}
+        shouldSubmitOnEnter
+        size="md"
+      >
+        {error && (
+          <InlineNotification
+            className="section-form__notification"
+            kind="error"
+            lowContrast
+            hideCloseButton
+            title="Não foi possível salvar"
+            subtitle={error}
+          />
+        )}
+
+        <div className="section-form__fields">{fields.map(renderField)}</div>
+      </Modal>
+    </>
   );
 }
