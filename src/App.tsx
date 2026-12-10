@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { api, isAppsScript } from './api';
 import { DEFAULT_CONFIG } from './constants';
 import { sortServices, withUpdatedService } from './domain/catalog';
@@ -59,6 +59,9 @@ export default function App() {
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState('');
 
+  const [detailService, setDetailService] = useState<Service | null>(null);
+  const [detailLoadedId, setDetailLoadedId] = useState<string | null>(null);
+
   const refresh = useCallback(
     async ({ silent = false }: { silent?: boolean } = {}) => {
       if (!silent) {
@@ -100,6 +103,43 @@ export default function App() {
     window.addEventListener('hashchange', handleHashChange);
     return () => window.removeEventListener('hashchange', handleHashChange);
   }, []);
+
+  useEffect(() => {
+    if (view !== 'details' || !route.serviceId) {
+      setDetailService(null);
+      setDetailLoadedId(null);
+      return undefined;
+    }
+
+    const serviceId = route.serviceId;
+    let active = true;
+
+    setDetailLoadedId(null);
+
+    api
+      .obter(serviceId)
+      .then((service) => {
+        if (active) {
+          setDetailService(service);
+          setDetailLoadedId(serviceId);
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setDetailService(null);
+          setDetailLoadedId(serviceId);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [view, route.serviceId]);
+
+  const detailLoading =
+    view === 'details' &&
+    Boolean(route.serviceId) &&
+    detailLoadedId !== route.serviceId;
 
   const navigate = useCallback(
     (nextView: RouteView, serviceId: string | null = null) => {
@@ -247,15 +287,10 @@ export default function App() {
         service.id === updated.id ? updated : service
       )
     );
+    setDetailService((current) =>
+      current && current.id === updated.id ? updated : current
+    );
   }, []);
-
-  const selectedService = useMemo(
-    () =>
-      view === 'details'
-        ? services.find((service) => service.id === route.serviceId) || null
-        : null,
-    [view, services, route.serviceId]
-  );
 
   return (
     <>
@@ -286,8 +321,8 @@ export default function App() {
           />
         ) : view === 'details' ? (
           <ServiceDetailsPage
-            service={selectedService}
-            loading={loading}
+            service={detailService}
+            loading={loading || detailLoading}
             config={config}
             onEdit={openEdit}
             onDelete={openDelete}

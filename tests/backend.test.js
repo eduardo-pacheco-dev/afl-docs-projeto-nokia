@@ -538,7 +538,7 @@ test('registra, resolve e remove rejeições', () => {
   assert.equal(rejeicao.status, 'Pendente');
   assert.equal(rejeicao.resolvidoEm, '');
 
-  const salvo = gas.api.listarServicos()[0];
+  const salvo = gas.api.obterServico(criado.id);
   assert.equal(salvo.rejeicoes.length, 1);
   assert.equal(salvo.rejeicoes[0].motivo, 'Documentação pendente');
   assert.equal(salvo.rejeicoes[0].retornoCampo, true);
@@ -821,6 +821,25 @@ test('rejeita remoção de opção em uso', () => {
   );
 });
 
+test('inclui na configuração valores em uso ausentes da aba', () => {
+  const gas = createGas();
+  gas.api.criarServico(VALID_PAYLOAD);
+
+  // Simula uma base em que o serviço aponta para um projeto que não existe
+  // mais na aba Configuracoes.
+  const sheet = gas.internals.getSheet_();
+  const coluna = gas.internals.HEADERS.indexOf('projeto') + 1;
+  sheet.getRange(2, coluna, 1, 1).setValues([['4G']]);
+
+  const config = gas.api.obterConfiguracoes();
+
+  assert.ok(config.projetos.includes('4G'));
+
+  const salvo = gas.api.salvarConfiguracoes(config);
+
+  assert.ok(salvo.projetos.includes('4G'));
+});
+
 test('rejeita configuração vazia ou duplicada', () => {
   const gas = createGas();
 
@@ -944,7 +963,7 @@ test('anexa arquivos e persiste os metadados na planilha', () => {
   assert.equal(comDwg.anexos.length, 2);
   assert.equal(comDwg.anexos[1].tipo, 'DWG');
 
-  const salvo = gas.api.listarServicos().find((item) => item.id === criado.id);
+  const salvo = gas.api.obterServico(criado.id);
   assert.equal(salvo.anexos.length, 2);
   assert.equal(salvo.anexos[1].nome, 'planta.dwg');
 
@@ -1017,7 +1036,7 @@ test('aceita Nota Fiscal e anexos das FAMs', () => {
     });
   });
 
-  const salvo = gas.api.listarServicos().find((item) => item.id === criado.id);
+  const salvo = gas.api.obterServico(criado.id);
 
   assert.equal(
     salvo.anexos.map((anexo) => anexo.tipo).join('|'),
@@ -1039,7 +1058,7 @@ test('remove um anexo e envia o arquivo para a lixeira', () => {
 
   assert.equal(removido.anexos.length, 0);
   assert.equal(gas.driveApp.getFileById(anexo.id).trashed, true);
-  assert.equal(gas.api.listarServicos()[0].anexos.length, 0);
+  assert.equal(gas.api.obterServico(criado.id).anexos.length, 0);
 });
 
 test('rejeita tipo de anexo inválido e anexo inexistente', () => {
@@ -1238,7 +1257,7 @@ test('migra colunas JSON antigas para as abas relacionadas', () => {
   sheet.getRange(2, 1, 1, legacyRow.length).setValues([legacyRow]);
 
   const servicos = gas.api.listarServicos();
-  const servico = servicos[0];
+  const servico = gas.api.obterServico(servicos[0].id);
 
   assert.equal(servico.id, 'servico-legado-json');
   assert.equal(servico.anexos.length, 1);
@@ -1398,7 +1417,7 @@ test('registra e remove comentários', () => {
   );
   assert.ok(comComentario.comentarios[0].criadoEm);
 
-  const salvo = gas.api.listarServicos()[0];
+  const salvo = gas.api.obterServico(criado.id);
   assert.equal(salvo.comentarios.length, 1);
   assert.equal(salvo.comentarios[0].texto, 'Primeiro comentário');
   assert.equal(salvo.comentarios[0].autorEmail, 'teste@aflengenharia.com');
@@ -1449,7 +1468,7 @@ test('remove os comentários ao excluir o serviço', () => {
 test('lê comentários antigos sem e-mail do autor', () => {
   const gas = createGas();
   const criado = gas.api.criarServico(VALID_PAYLOAD);
-  gas.api.listarServicos();
+  gas.api.obterServico(criado.id);
 
   const sheet = gas.internals
     .getSpreadsheet_()
@@ -1469,9 +1488,7 @@ test('lê comentários antigos sem e-mail do autor', () => {
       ],
     ]);
 
-  const servico = gas.api
-    .listarServicos()
-    .find((item) => item.id === criado.id);
+  const servico = gas.api.obterServico(criado.id);
 
   assert.equal(servico.comentarios.length, 1);
   assert.equal(servico.comentarios[0].texto, 'Comentário antigo');
@@ -1480,6 +1497,36 @@ test('lê comentários antigos sem e-mail do autor', () => {
     servico.comentarios[0].criadoEm,
     '2026-01-01T10:00:00.000Z'
   );
+});
+
+test('a listagem retorna o resumo e os detalhes ficam sob demanda', () => {
+  const gas = createGas();
+  const criado = gas.api.criarServico(VALID_PAYLOAD);
+
+  gas.api.anexarArquivo(criado.id, 'TSSR', {
+    nome: 'relatorio.pdf',
+    mimeType: 'application/pdf',
+    base64: Buffer.from('x').toString('base64'),
+  });
+  gas.api.adicionarRejeicao(criado.id, {
+    motivo: 'Pendência',
+    prazo: '2026-12-20',
+    retornoCampo: false,
+  });
+  gas.api.adicionarComentario(criado.id, { texto: 'Comentário' });
+
+  const resumo = gas.api.listarServicos()[0];
+
+  assert.equal(resumo.anexos, undefined);
+  assert.equal(resumo.rejeicoes, undefined);
+  assert.equal(resumo.comentarios, undefined);
+  assert.equal(resumo.checklist.length, 3);
+
+  const completo = gas.api.obterServico(criado.id);
+
+  assert.equal(completo.anexos.length, 1);
+  assert.equal(completo.rejeicoes.length, 1);
+  assert.equal(completo.comentarios.length, 1);
 });
 
 function parseBooleanForTest(value) {

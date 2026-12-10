@@ -2,8 +2,9 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   DataTable,
   DataTableSkeleton,
-  IconButton,
   Link,
+  OverflowMenu,
+  OverflowMenuItem,
   Pagination,
   Table,
   TableBody,
@@ -13,7 +14,7 @@ import {
   TableRow,
   Button,
 } from '@carbon/react';
-import { Edit, TrashCan } from '@carbon/icons-react';
+import { OverflowMenuVertical } from '@carbon/icons-react';
 import type { Service } from '../../types';
 import {
   ALL_STATUS_FILTER,
@@ -289,32 +290,31 @@ export default function ServicesTable({
                                 className="table-actions-cell"
                               >
                                 <div className="table-actions">
-                                  <IconButton
-                                    label={`Editar ${
+                                  <OverflowMenu
+                                    ariaLabel={`Ações de ${
                                       service?.nome || 'serviço'
                                     }`}
-                                    kind="ghost"
+                                    iconDescription="Ações"
+                                    renderIcon={OverflowMenuVertical}
                                     size="sm"
+                                    flipped
                                     autoAlign
-                                    onClick={() =>
-                                      service && onEdit(service)
-                                    }
                                   >
-                                    <Edit />
-                                  </IconButton>
-                                  <IconButton
-                                    label={`Excluir ${
-                                      service?.nome || 'serviço'
-                                    }`}
-                                    kind="ghost"
-                                    size="sm"
-                                    autoAlign
-                                    onClick={() =>
-                                      service && onDelete(service)
-                                    }
-                                  >
-                                    <TrashCan />
-                                  </IconButton>
+                                    <OverflowMenuItem
+                                      itemText="Editar"
+                                      onClick={() =>
+                                        service && onEdit(service)
+                                      }
+                                    />
+                                    <OverflowMenuItem
+                                      itemText="Excluir"
+                                      isDelete
+                                      hasDivider
+                                      onClick={() =>
+                                        service && onDelete(service)
+                                      }
+                                    />
+                                  </OverflowMenu>
                                 </div>
                               </TableCell>
                             );

@@ -70,6 +70,12 @@ const CONFIG_TIPOS_EM_USO = [
   'criticidades',
   'projetos',
 ];
+const CONFIG_CAMPOS_EM_USO = {
+  categorias: 'categoria',
+  status: 'status',
+  criticidades: 'criticidade',
+  projetos: 'projeto',
+};
 
 /**
  * Quando preenchido, faz as funções do backend operarem na planilha de teste.
@@ -152,7 +158,10 @@ function doGet() {
 }
 
 /**
- * Lista todos os serviços cadastrados.
+ * Lista todos os serviços cadastrados com apenas o resumo necessário para a
+ * tabela (inclui o checklist para o progresso). Anexos, rejeições e
+ * comentários são lidos sob demanda por `obterServico`, evitando carregar
+ * todas as abas relacionadas ao abrir a listagem.
  *
  * @return {Object[]} Serviços ordenados por nome.
  */
@@ -162,7 +171,35 @@ function listarServicos() {
     a.nome.localeCompare(b.nome, 'pt-BR')
   );
 
-  return anexarRelacionados_(servicos);
+  return anexarChecklist_(servicos);
+}
+
+/**
+ * Retorna um serviço com todos os dados relacionados (anexos, checklist,
+ * rejeições e comentários).
+ *
+ * @param {string} id
+ * @return {Object}
+ */
+function obterServico(id) {
+  const serviceId = String(id || '').trim();
+
+  if (!serviceId) {
+    throw new Error('Serviço não informado.');
+  }
+
+  const sheet = getSheet_();
+  const rowIndex = findRowIndex_(sheet, serviceId);
+
+  if (rowIndex === -1) {
+    throw new Error('Serviço não encontrado. Atualize a página e tente novamente.');
+  }
+
+  const servico = rowToService_(
+    sheet.getRange(rowIndex, 1, 1, HEADERS.length).getValues()[0]
+  );
+
+  return obterServicoComRelacionados_(servico);
 }
 
 /**
@@ -171,7 +208,76 @@ function listarServicos() {
  * @return {{ categorias: string[], status: string[], criticidades: string[] }}
  */
 function obterConfiguracoes() {
-  return lerConfiguracoesDaAba_(getConfigSheet_());
+  const config = lerConfiguracoesDaAba_(getConfigSheet_());
+  const sheet = getSpreadsheet_().getSheetByName(SHEET_NAME);
+
+  return completarConfigComValoresEmUso_(
+    config,
+    lerServicosDaAba_(sheet)
+  );
+}
+
+/**
+ * Lê os serviços direto da aba, sem executar a garantia de cabeçalho. É usada
+ * na leitura da configuração para evitar recursão: a garantia de cabeçalho
+ * migra o checklist legado, e essa migração consulta a própria configuração.
+ *
+ * @param {GoogleAppsScript.Spreadsheet.Sheet|null} sheet
+ * @return {Object[]}
+ */
+function lerServicosDaAba_(sheet) {
+  if (!sheet) {
+    return [];
+  }
+
+  const lastRow = sheet.getLastRow();
+  const maxColumns = sheet.getMaxColumns();
+
+  if (lastRow < 2 || maxColumns < 1) {
+    return [];
+  }
+
+  const colunas = Math.min(HEADERS.length, maxColumns);
+
+  return sheet
+    .getRange(2, 1, lastRow - 1, colunas)
+    .getValues()
+    .map(rowToService_)
+    .filter((servico) => servico.id);
+}
+
+/**
+ * Garante que toda opção usada por algum serviço exista na configuração. Sem
+ * isso, uma base em que o serviço aponta para um valor ausente da aba
+ * Configuracoes ficaria travada: qualquer salvamento seria bloqueado por
+ * "opção em uso" que o próprio formulário não conhece.
+ *
+ * @param {Object} config
+ * @param {Object[]} servicos
+ * @return {Object}
+ */
+function completarConfigComValoresEmUso_(config, servicos) {
+  CONFIG_TIPOS_EM_USO.forEach((tipo) => {
+    const campo = CONFIG_CAMPOS_EM_USO[tipo];
+    const valores = Array.isArray(config[tipo]) ? config[tipo].slice() : [];
+    const existentes = new Set(valores);
+    const extras = [];
+
+    servicos.forEach((servico) => {
+      const valor = String(servico[campo] || '').trim();
+
+      if (valor && !existentes.has(valor)) {
+        existentes.add(valor);
+        extras.push(valor);
+      }
+    });
+
+    if (extras.length > 0) {
+      config[tipo] = valores.concat(extras);
+    }
+  });
+
+  return config;
 }
 
 /**
@@ -187,19 +293,13 @@ function salvarConfiguracoes(config) {
   lock.waitLock(10000);
   try {
     const servicos = readServices_(getSheet_());
-    const campos = {
-      categorias: 'categoria',
-      status: 'status',
-      criticidades: 'criticidade',
-      projetos: 'projeto',
-    };
     const emUso = [];
 
     CONFIG_TIPOS_EM_USO.forEach((tipo) => {
       const permitidos = new Set(normalizada[tipo]);
       const usados = new Set(
         servicos
-          .map((servico) => servico[campos[tipo]])
+          .map((servico) => servico[CONFIG_CAMPOS_EM_USO[tipo]])
           .filter((valor) => valor && !permitidos.has(valor))
       );
 
@@ -1049,9 +1149,22 @@ function checklistPadrao_() {
  * @return {Object[]}
  */
 function normalizarChecklist_(value) {
-  const existentes = Array.isArray(value) ? value : [];
+  return normalizarChecklistComItens_(checklistItensConfig_(), value);
+}
 
-  return checklistItensConfig_().map((item) => {
+/**
+ * Versão que recebe a configuração das tarefas já carregada, evitando reler a
+ * configuração para cada serviço ao listar o catálogo.
+ *
+ * @param {Object[]} itens
+ * @param {*} value
+ * @return {Object[]}
+ */
+function normalizarChecklistComItens_(itens, value) {
+  const existentes = Array.isArray(value) ? value : [];
+  const configurados = Array.isArray(itens) ? itens : [];
+
+  return configurados.map((item) => {
     const encontrado = existentes.find(
       (atual) => atual && atual.id === item.id
     );
@@ -2348,6 +2461,27 @@ function lerComentariosPorServico_() {
 }
 
 /**
+ * Acrescenta apenas o checklist às linhas de serviços. É usado na listagem
+ * para o progresso da tabela, sem ler as abas de anexos, rejeições e
+ * comentários.
+ *
+ * @param {Object[]} servicos
+ * @return {Object[]}
+ */
+function anexarChecklist_(servicos) {
+  const checklists = lerChecklistPorServico_();
+  const itens = checklistItensConfig_();
+
+  return servicos.map((servico) => ({
+    ...servico,
+    checklist: normalizarChecklistComItens_(
+      itens,
+      checklists[servico.id] || []
+    ),
+  }));
+}
+
+/**
  * Acrescenta anexos, checklist, rejeições e comentários às linhas de serviços.
  *
  * @param {Object[]} servicos
@@ -2358,11 +2492,15 @@ function anexarRelacionados_(servicos) {
   const checklists = lerChecklistPorServico_();
   const rejeicoes = lerRejeicoesPorServico_();
   const comentarios = lerComentariosPorServico_();
+  const itens = checklistItensConfig_();
 
   return servicos.map((servico) => ({
     ...servico,
     anexos: anexos[servico.id] || [],
-    checklist: normalizarChecklist_(checklists[servico.id] || []),
+    checklist: normalizarChecklistComItens_(
+      itens,
+      checklists[servico.id] || []
+    ),
     rejeicoes: rejeicoes[servico.id] || [],
     comentarios: comentarios[servico.id] || [],
   }));

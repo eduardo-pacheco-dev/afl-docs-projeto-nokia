@@ -126,7 +126,8 @@ O escopo `drive` (e não `drive.file`) é necessário porque `DriveApp.getFolder
 
 | Função | Descrição |
 | --- | --- |
-| `listarServicos()` | Retorna todos os serviços ordenados por nome. |
+| `listarServicos()` | Retorna todos os serviços ordenados por nome, apenas com o **resumo** e o checklist (progresso). Anexos, rejeições e comentários não são lidos. |
+| `obterServico(id)` | Retorna um serviço completo, com anexos, checklist, rejeições e comentários. |
 | `obterConfiguracoes()` | Retorna as categorias, status e criticidades configurados. |
 | `salvarConfiguracoes(config)` | Valida e persiste as opções, bloqueando a remoção de valores em uso. |
 | `criarServico(payload)` | Valida, cria o registro e retorna o serviço com `id` e datas. |

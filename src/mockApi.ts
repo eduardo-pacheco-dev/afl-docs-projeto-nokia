@@ -423,7 +423,27 @@ function serviceIndex(services: Service[], id: string): number {
 
 export const mockApi = {
   async obterConfiguracoes(): Promise<AppConfig> {
-    return delay(cloneConfig(readConfig()));
+    const config = cloneConfig(readConfig());
+    const services = read();
+
+    (
+      ['categorias', 'status', 'criticidades', 'projetos'] as const
+    ).forEach((tipo) => {
+      const existentes = new Set(config[tipo]);
+
+      services.forEach((service) => {
+        const valor = String(
+          service[CONFIG_SERVICE_FIELDS[tipo]] || ''
+        ).trim();
+
+        if (valor && !existentes.has(valor)) {
+          existentes.add(valor);
+          config[tipo].push(valor);
+        }
+      });
+    });
+
+    return delay(config);
   },
 
   async salvarConfiguracoes(config: AppConfig): Promise<AppConfig> {
@@ -459,12 +479,32 @@ export const mockApi = {
 
     return delay(
       read()
-        .map((service) => ({
-          ...service,
-          checklist: normalizeServiceChecklist(service.checklist, config),
-        }))
+        .map((service) => {
+          const resumo: Service = { ...service };
+
+          delete resumo.anexos;
+          delete resumo.rejeicoes;
+          delete resumo.comentarios;
+
+          return {
+            ...resumo,
+            checklist: normalizeServiceChecklist(service.checklist, config),
+          };
+        })
         .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
     );
+  },
+
+  async obter(id: string): Promise<Service> {
+    const services = read();
+    const index = serviceIndex(services, id);
+    const config = readConfig();
+    const service = services[index];
+
+    return delay({
+      ...service,
+      checklist: normalizeServiceChecklist(service.checklist, config),
+    });
   },
 
   async criar(payload: ServicePayload): Promise<Service> {
