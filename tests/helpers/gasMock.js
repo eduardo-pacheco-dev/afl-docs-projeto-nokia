@@ -532,6 +532,7 @@ function createGas({ withTests = false } = {}) {
         PROP_TEST_SPREADSHEET_ID,
         SHEET_NAME,
         HEADERS,
+        CONFIG_HEADERS,
         setTestOverride: (id) => {
           testSpreadsheetIdOverride_ = id || null;
         }

@@ -54,7 +54,14 @@ const CRONOGRAMA_HEADERS = [
   'criadoEm',
 ];
 
-const CONFIG_HEADERS = ['tipo', 'valor', 'ordem', 'requerAnexo', 'itemId'];
+const CONFIG_HEADERS = [
+  'tipo',
+  'valor',
+  'ordem',
+  'requerAnexo',
+  'itemId',
+  'slaDias',
+];
 
 const CONFIG_TIPOS = [
   'categorias',
@@ -110,14 +117,14 @@ const HEADERS = [
 ];
 
 const CHECKLIST_ITENS = [
-  { id: 'MOS', label: 'MOS', requerAnexo: false },
-  { id: 'INSTALACAO', label: 'Instalação', requerAnexo: false },
-  { id: 'RFA', label: 'RFA', requerAnexo: false },
+  { id: 'MOS', label: 'MOS', requerAnexo: false, slaDias: 1 },
+  { id: 'INSTALACAO', label: 'Instalação', requerAnexo: false, slaDias: 1 },
+  { id: 'RFA', label: 'RFA', requerAnexo: false, slaDias: 1 },
 ];
 
 const ANEXO_TIPOS = ['TSSR', 'DOC-D', 'DWG'];
 const ANEXO_FOLDER_NAME = 'Gestão de Serviços - Anexos';
-const ANEXO_MAX_BYTES = 10 * 1024 * 1024;
+const ANEXO_MAX_BYTES = 40 * 1024 * 1024;
 
 const CATEGORIAS = [
   'Aplicação',
@@ -370,7 +377,7 @@ function anexarArquivo(servicoId, tipo, arquivo) {
   }
 
   if (bytes.length > ANEXO_MAX_BYTES) {
-    throw new Error('O arquivo excede o limite de 10 MB por anexo.');
+    throw new Error('O arquivo excede o limite de 40 MB por anexo.');
   }
 
   const lock = LockService.getScriptLock();
@@ -1118,6 +1125,7 @@ function checklistPadrao_() {
     id: item.id,
     label: item.label,
     requerAnexo: Boolean(item.requerAnexo),
+    slaDias: item.slaDias,
     concluido: false,
     concluidoEm: '',
   }));
@@ -1142,6 +1150,7 @@ function normalizarChecklist_(value) {
       id: item.id,
       label: item.label,
       requerAnexo: Boolean(item.requerAnexo),
+      slaDias: item.slaDias,
       concluido: Boolean(encontrado && encontrado.concluido),
       concluidoEm:
         encontrado && encontrado.concluido
@@ -1497,12 +1506,13 @@ function lerConfiguracoesDaAba_(sheet) {
       const ordem = Number(row[2]) || 0;
       const requerAnexo = parseBoolean_(row[3]);
       const itemId = String(row[4] || '').trim();
+      const slaDias = lerSlaDias_(row[5]);
 
       if (tipo === 'checklist') {
         checklistInicializada = true;
       }
       if (agrupado[tipo] && valor) {
-        agrupado[tipo].push({ valor, ordem, requerAnexo, itemId });
+        agrupado[tipo].push({ valor, ordem, requerAnexo, itemId, slaDias });
       }
     });
 
@@ -1522,6 +1532,7 @@ function lerConfiguracoesDaAba_(sheet) {
             id,
             label: item.valor,
             requerAnexo: item.requerAnexo,
+            slaDias: item.slaDias,
           };
         });
       } else {
@@ -1557,7 +1568,7 @@ function escreverConfiguracoes_(sheet, config) {
   CONFIG_TIPOS.forEach((tipo) => {
     if (tipo === 'checklist') {
       if (config.checklist.length === 0) {
-        rows.push([tipo, '', 0, '', '']);
+        rows.push([tipo, '', 0, '', '', '']);
       } else {
         config.checklist.forEach((item, index) => {
           rows.push([
@@ -1566,6 +1577,7 @@ function escreverConfiguracoes_(sheet, config) {
             index + 1,
             Boolean(item.requerAnexo),
             item.id,
+            item.slaDias,
           ]);
         });
       }
@@ -1573,7 +1585,7 @@ function escreverConfiguracoes_(sheet, config) {
     }
 
     config[tipo].forEach((valor, index) => {
-      rows.push([tipo, valor, index + 1, '', '']);
+      rows.push([tipo, valor, index + 1, '', '', '']);
     });
   });
 
@@ -1714,10 +1726,56 @@ function normalizarChecklistConfig_(value) {
       id,
       label,
       requerAnexo: Boolean(objeto && item.requerAnexo),
+      slaDias: normalizarSlaDias_(objeto ? item.slaDias : 1),
     });
   });
 
   return resultado;
+}
+
+/**
+ * Normaliza o SLA de uma tarefa do checklist em dias úteis.
+ *
+ * @param {*} value
+ * @return {number}
+ */
+function normalizarSlaDias_(value) {
+  if (value === '' || value === null || value === undefined) {
+    return 1;
+  }
+
+  const numero = Number(value);
+
+  if (!Number.isFinite(numero)) {
+    throw new Error(
+      'O SLA da tarefa deve ser um número inteiro de dias úteis.'
+    );
+  }
+
+  const inteiro = Math.round(numero);
+
+  if (inteiro < 1 || inteiro > 365) {
+    throw new Error(
+      'O SLA da tarefa deve ficar entre 1 e 365 dias úteis.'
+    );
+  }
+
+  return inteiro;
+}
+
+/**
+ * Lê o SLA da planilha sem interromper o carregamento em caso de valor
+ * inválido. Valores ausentes ou incorretos assumem 1 dia útil.
+ *
+ * @param {*} value
+ * @return {number}
+ */
+function lerSlaDias_(value) {
+  try {
+    return normalizarSlaDias_(value);
+  } catch (error) {
+    return 1;
+  }
 }
 
 /**

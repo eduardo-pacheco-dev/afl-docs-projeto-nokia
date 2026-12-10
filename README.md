@@ -1,20 +1,20 @@
 # Gestão de Serviços
 
-CRUD de serviços feito com **React + Vite**, publicado como **web app do Google Apps Script** e persistido em **Google Sheets**. A interface segue o **IBM Carbon Design System** (`@carbon/react`) com tipografia **IBM Plex Sans** embarcada no bundle.
+CRUD de serviços feito com **React + TypeScript + Vite**, publicado como **web app do Google Apps Script** e persistido em **Google Sheets**. A interface segue o **IBM Carbon Design System** (`@carbon/react`) com tipografia **IBM Plex Sans** embarcada no bundle. O frontend é organizado em **Atomic Design** (átomos, moléculas, organismos, templates e páginas).
 
 ## Recursos
 
 - Listagem com ordenação por coluna, busca, filtro por status, paginação e visualizações em **tabela** ou **cartões**.
 - Criação e edição em modal com três etapas: **Informações gerais**, **Responsáveis e site** e **Identificadores**.
-- Página de **Configurações** para gerenciar categorias, status, criticidades, projetos, responsáveis, responsáveis técnicos, responsáveis analistas e as tarefas do checklist, com arrastar e soltar e edição inline.
+- Página de **Configurações** para gerenciar categorias, status, criticidades, projetos, responsáveis, responsáveis técnicos, responsáveis analistas e as tarefas do checklist, com arrastar e soltar, edição inline e SLA por tarefa.
 - Página de **detalhes do serviço** com todas as informações, responsáveis, site, identificadores, datas e ações de editar/excluir.
 - Seção de **anexos** no detalhe do serviço com upload para o Google Drive, organizada por tipo: **TSSR**, **DOC-D** e **DWG**.
 - Campos de **latitude** e **longitude** no cadastro, aceitando decimal ou graus, e seção de **mapa** na página de detalhes com link para abrir no Google Maps.
 - A página de detalhes mostra as coordenadas em **decimal e em graus, minutos e segundos**.
-- **Checklist** por serviço em formato de **timeline**, com as tarefas **MOS**, **Instalação** e **RFA**, incluindo progresso e data de conclusão.
+- **Checklist** por serviço em formato de **timeline**, com as tarefas **MOS**, **Instalação** e **RFA**, incluindo SLA, progresso e data de conclusão.
 - Seção de **rejeições** por serviço, com várias ocorrências, motivo, prazo de resolução, status pendente/resolvida e indicação de retorno a campo.
 - Seção de **comentários** por serviço, com identificação do e-mail do autor, registro cronológico e remoção.
-- **Página de cronograma** por serviço, com calendário de segunda a sexta e atividades por dia.
+- **Página de cronograma** por serviço em **gráfico de Gantt**, gerado pelo checklist em cascata, com o SLA de cada tarefa em dias úteis.
 - Exclusão com confirmação em modal de perigo.
 - Estados de carregamento, catálogo vazio, busca sem resultados e erro com ação de nova tentativa.
 - Notificações de sucesso e de erro.
@@ -28,19 +28,20 @@ CRUD de serviços feito com **React + Vite**, publicado como **web app do Google
 .
 ├─ src/
 │  ├─ components/
-│  │  ├─ AttachmentsSection.jsx
-│  │  ├─ ConfigurationPage.jsx
-│  │  ├─ DeleteServiceModal.jsx
-│  │  ├─ ServiceFormModal.jsx
-│  │  ├─ ServiceDetailsPage.jsx
-│  │  └─ ServicesTable.jsx
+│  │  ├─ atoms/               # componentes indivisíveis (tags, itens de detalhe, avisos)
+│  │  ├─ molecules/           # composições pequenas (filtros, linhas de config, itens de lista)
+│  │  ├─ organisms/           # seções e blocos funcionais (tabela, modais, editor, Gantt)
+│  │  └─ templates/           # estrutura de layout (AppShell)
+│  ├─ pages/                  # telas por rota (serviços, detalhes, cronograma, configurações)
+│  ├─ domain/                 # regras de negócio (checklist, cronograma, catálogo, config)
+│  ├─ utils/                  # funções puras (datas, coordenadas, arquivos, busca, formatação)
+│  ├─ types/                  # tipos compartilhados e tipagem de google.script.run
 │  ├─ styles/index.scss       # Carbon + fontes IBM Plex locais
-│  ├─ api.js                  # google.script.run ou mock local
-│  ├─ mockApi.js              # modo desenvolvimento (localStorage)
-│  ├─ constants.js
-│  ├─ utils.js
-│  ├─ App.jsx
-│  └─ main.jsx
+│  ├─ api.ts                  # google.script.run ou mock local
+│  ├─ mockApi.ts              # modo desenvolvimento (localStorage)
+│  ├─ constants.ts
+│  ├─ App.tsx
+│  └─ main.tsx
 ├─ server/
 │  ├─ Code.js                 # backend Apps Script + Google Sheets
 │  ├─ Tests.js                # ambiente de teste + suíte de integração
@@ -52,7 +53,8 @@ CRUD de serviços feito com **React + Vite**, publicado como **web app do Google
 │  └─ helpers/gasMock.js
 ├─ scripts/copy-to-gas.mjs
 ├─ index.html
-├─ vite.config.js
+├─ tsconfig.json
+├─ vite.config.ts
 └─ .clasp.json
 ```
 
@@ -217,9 +219,9 @@ Os dados relacionados ficam em **abas separadas**, uma linha por registro, sem J
 | `mimeType` | Tipo MIME |
 | `criadoEm` | Data/hora ISO 8601 |
 
-As opções de **categoria**, **status**, **criticidade** e **projeto** ficam na aba `Configuracoes`, com as colunas `tipo`, `valor`, `ordem`, `requerAnexo` e `itemId`. O backend usa essa mesma configuração na validação dos serviços. Uma opção em uso por qualquer serviço não pode ser removida nem renomeada. As listas de **responsáveis**, **responsáveis técnicos** e **responsáveis analistas** também ficam nessa aba e são usadas como sugestões no formulário (o usuário ainda pode digitar um valor novo). As listas podem ser reordenadas por arrastar e soltar e ter seus itens editados inline pelo ícone de lápis. A ordem é usada no formulário e no filtro da listagem.
+As opções de **categoria**, **status**, **criticidade** e **projeto** ficam na aba `Configuracoes`, com as colunas `tipo`, `valor`, `ordem`, `requerAnexo`, `itemId` e `slaDias`. O backend usa essa mesma configuração na validação dos serviços. Uma opção em uso por qualquer serviço não pode ser removida nem renomeada. As listas de **responsáveis**, **responsáveis técnicos** e **responsáveis analistas** também ficam nessa aba e são usadas como sugestões no formulário (o usuário ainda pode digitar um valor novo). As listas podem ser reordenadas por arrastar e soltar e ter seus itens editados inline pelo ícone de lápis. A ordem é usada no formulário e no filtro da listagem.
 
-As **tarefas do checklist** também ficam na aba `Configuracoes`, com `tipo = checklist`, o nome em `valor`, a ordem em `ordem`, a exigência de anexo em `requerAnexo` e o identificador estável em `itemId`. Elas podem ser adicionadas, removidas, renomeadas e reordenadas na página de configurações.
+As **tarefas do checklist** também ficam na aba `Configuracoes`, com `tipo = checklist`, o nome em `valor`, a ordem em `ordem`, a exigência de anexo em `requerAnexo`, o identificador estável em `itemId` e o SLA em dias úteis em `slaDias`. Elas podem ser adicionadas, removidas, renomeadas, reordenadas e ter o SLA ajustado na página de configurações. O SLA aceita valores inteiros de 1 a 365 dias úteis e é usado pelo gráfico de Gantt.
 
 Ao abrir uma planilha criada pela versão anterior, a coluna `url` é movida para uma coluna oculta chamada `urlAntiga`, preservando os valores existentes. A URL deixa de fazer parte do modelo, do formulário e da API.
 
@@ -236,7 +238,7 @@ Latitude e longitude são opcionais e podem ser informadas em **decimal** (`-23.
 
 ### Checklist
 
-Cada serviço tem um checklist com as tarefas configuradas em **Configurações**, exibido como uma **timeline vertical**. Clique em uma etapa para marcar ou desmarcar a tarefa; ao concluir, a data é registrada e o resumo é atualizado. Tarefas marcadas com **Exige anexo** só podem ser concluídas quando o serviço tiver pelo menos um documento anexado: ao clicar na etapa, o app abre um **modal para anexar o documento** e, após o upload, conclui a tarefa automaticamente. O estado fica na aba `Checklist`, uma linha por tarefa, e é preservado ao editar o serviço.
+Cada serviço tem um checklist com as tarefas configuradas em **Configurações**, exibido como uma **timeline vertical**. Cada tarefa tem um **SLA em dias úteis**, configurado na página de configurações. Clique em uma etapa para marcar ou desmarcar a tarefa; ao concluir, a data é registrada e o resumo é atualizado. Tarefas marcadas com **Exige anexo** só podem ser concluídas quando o serviço tiver pelo menos um documento anexado: ao clicar na etapa, o app abre um **modal para anexar o documento** e, após o upload, conclui a tarefa automaticamente. O estado fica na aba `Checklist`, uma linha por tarefa, e é preservado ao editar o serviço.
 
 ### Rejeições
 
@@ -264,20 +266,25 @@ Cada serviço pode ter vários comentários, exibidos abaixo das rejeições na 
 
 Cada serviço tem uma página de cronograma em `#/servicos/<id>/cronograma`, acessível pelo botão **Cronograma** na página de detalhes.
 
-- O calendário exibe apenas **segunda a sexta**; sábados e domingos não fazem parte do cronograma.
-- Clique em um dia para adicionar uma atividade com título, data e descrição opcional.
-- Clique em uma atividade para ver os detalhes e removê-la.
-- Datas de fim de semana são rejeitadas tanto no navegador quanto no backend.
-- As atividades ficam na aba `Cronograma`, uma linha por atividade.
+- O cronograma é exibido como **gráfico de Gantt** e é formado pelas tarefas do **checklist**, na ordem configurada.
+- Cada tarefa ocupa uma barra com duração igual ao seu **SLA em dias úteis**.
+- As tarefas seguem **em cascata**: a próxima começa no primeiro dia útil após o término da anterior.
+- A data de início pode ser alterada na própria página, com atalhos para **Hoje** e para o **início do serviço**. A escolha fica salva no navegador.
+- Sábados e domingos são desconsiderados; a data inicial é ajustada para o próximo dia útil quando necessário.
+- As barras indicam **concluída**, **em andamento**, **atrasada** ou **planejada**, com base na data atual e nas conclusões do checklist.
+- O cabeçalho resume total de atividades, SLA total, previsão de término, progresso e tarefas atrasadas.
+
+A aba `Cronograma` com atividades manuais do calendário anterior permanece no backend apenas por compatibilidade; ela não é usada pelo gráfico de Gantt.
 
 ### Anexos no Google Drive
 
-A seção **Anexos** da página de detalhes permite enviar arquivos para três tipos: **TSSR**, **DOC-D** e **DWG**. Cada serviço pode ter vários arquivos do mesmo tipo.
+A seção **Anexos** da página de detalhes permite enviar arquivos para três tipos: **TSSR**, **DOC-D** e **DWG**. Cada serviço pode ter vários arquivos do mesmo tipo. Todos os tipos aceitam **PDF**, **Word** e **Excel**; o tipo **DWG** aceita também arquivos `.dwg` e `.dxf`.
 
 - Os arquivos são gravados no Drive na pasta `Gestão de Serviços - Anexos`, dentro de uma subpasta por serviço (`Nome [id]`).
 - Os metadados (`id`, `servicoId`, `tipo`, `nome`, `url`, `tamanho`, `mimeType`, `criadoEm`) ficam na aba `Anexos`, uma linha por arquivo.
 - Os links são compartilhados com o domínio (`DOMAIN_WITH_LINK`) em modo leitura; se a política do domínio bloquear, o arquivo permanece acessível apenas para quem já tem permissão.
-- O limite é de **10 MB por arquivo**. No modo de desenvolvimento (`localStorage`) o limite é de 2 MB.
+- O limite é de **40 MB por arquivo**, com barra de progresso durante a leitura e o envio. No modo de desenvolvimento (`localStorage`) o limite permanece em 2 MB.
+- Arquivos próximos do limite podem esbarrar no limite de payload do `google.script.run` (50 MB já considerando a codificação base64).
 - Remover um anexo envia o arquivo para a lixeira do Drive e atualiza a planilha.
 - O escopo `https://www.googleapis.com/auth/drive.file` foi adicionado ao `server/appsscript.json`. Na primeira execução após a atualização, o Apps Script pode solicitar autorização do Drive. Se o upload retornar erro de permissão, abra o editor do Apps Script, execute qualquer função e aceite a autorização do Drive.
 
@@ -291,11 +298,19 @@ A seção **Anexos** da página de detalhes permite enviar arquivos para três t
 - **Acesso:** `MYSELF` — somente a conta que fez a implantação abre a URL.
 - **Executar como:** `USER_DEPLOYING` — o app usa a conta do proprietário para acessar a planilha.
 
-A v1.0.0 permanece no histórico como versão 2 do script. A v1.1.0 (versão 3) adicionou AFL Code, OC e os campos OS FAM. A v1.1.2 (versão 5) removeu o campo URL do CRUD. A v1.2.0 (versão 6) adicionou Responsável técnico e Responsável analista. A v1.3.0 (versão 7) adicionou Site Id, End Id, ID Detentora e Detentora. A v1.4.0 (versão 8) transformou o modal em etapas. A v1.5.0 (versão 9) adicionou a página de configurações. A v1.5.1 (versão 10) adicionou a ordenação. A v1.5.2 (versão 11) adicionou arrastar e soltar. A v1.6.0 (versão 12) adicionou a configuração de responsáveis. A v1.6.1 (versão 13) substituiu as setas por edição inline. A v1.7.0 (versão 14) adicionou paginação e visualizações em tabela e cartões. A v1.7.1 (versão 15) trocou os textos do seletor de visualização por ícones. A v1.7.2 (versão 16) corrigiu o espaço em branco no seletor de visualização. A v1.8.0 (versão 17) adicionou o campo Projeto e sua configuração. A v1.9.0 (versão 18) adicionou a página de detalhes. A v1.9.1 (versão 19) redesenhou a página de detalhes com resumo visual e cards. A v1.10.0 (versão 20) adicionou anexos TSSR, DOC-D e DWG com upload para o Google Drive. A v1.11.0 (versão 21) adicionou latitude, longitude e a seção de mapa na página de detalhes. A v1.12.0 (versão 22) passou a aceitar coordenadas em decimal ou graus e a exibir os dois formatos nos detalhes. A v1.12.1 (versão 23) moveu a seção de mapa para logo abaixo de Site e detentora. A v1.13.0 (versão 24) adicionou o checklist com as tarefas MOS, Instalação e RFA. A v1.14.0 (versão 25) adicionou a seção de rejeições com prazo de resolução e status. A v1.14.1 (versão 26) corrigiu o limite de colunas na migração da coluna legada `urlAntiga`, que impedia o carregamento dos serviços em planilhas com 26 colunas. A v1.14.2 (versão 27) moveu a seção de rejeições para logo abaixo do mapa. A v1.15.0 (versão 28) adicionou o retorno a campo nas rejeições e passou o formulário para um modal. A v1.15.1 (versão 29) transformou o checklist em uma timeline vertical. A v1.16.0 (versão 30) removeu o armazenamento em JSON: anexos, checklist e rejeições agora ficam em abas separadas (`Anexos`, `Checklist` e `Rejeicoes`). A v1.17.0 (versão 31) tornou as tarefas do checklist configuráveis, com ordem e exigência de anexo para conclusão. A v1.17.1 (versão 32) passou a abrir um modal de anexo ao tentar concluir uma tarefa que exige documento. A v1.17.2 (versão 33) melhorou o cabeçalho da página de detalhes, com descrição, tags e metadados do serviço. A v1.17.3 (versão 34) ajustou o espaçamento inferior do cabeçalho. A v1.17.4 (versão 35) corrigiu a sobreposição das seções sobre o cabeçalho durante o scroll. A v1.18.0 (versão 36) adicionou a seção de comentários abaixo das rejeições. A v1.18.1 (versão 37) passou a registrar o e-mail do autor de cada comentário. A v1.18.2 (versão 38) reorganizou a página de configurações em blocos de classificação, responsáveis e checklist. A v1.19.0 (versão 39) adicionou a página de cronograma com calendário de segunda a sexta.
+A v1.0.0 permanece no histórico como versão 2 do script. A v1.1.0 (versão 3) adicionou AFL Code, OC e os campos OS FAM. A v1.1.2 (versão 5) removeu o campo URL do CRUD. A v1.2.0 (versão 6) adicionou Responsável técnico e Responsável analista. A v1.3.0 (versão 7) adicionou Site Id, End Id, ID Detentora e Detentora. A v1.4.0 (versão 8) transformou o modal em etapas. A v1.5.0 (versão 9) adicionou a página de configurações. A v1.5.1 (versão 10) adicionou a ordenação. A v1.5.2 (versão 11) adicionou arrastar e soltar. A v1.6.0 (versão 12) adicionou a configuração de responsáveis. A v1.6.1 (versão 13) substituiu as setas por edição inline. A v1.7.0 (versão 14) adicionou paginação e visualizações em tabela e cartões. A v1.7.1 (versão 15) trocou os textos do seletor de visualização por ícones. A v1.7.2 (versão 16) corrigiu o espaço em branco no seletor de visualização. A v1.8.0 (versão 17) adicionou o campo Projeto e sua configuração. A v1.9.0 (versão 18) adicionou a página de detalhes. A v1.9.1 (versão 19) redesenhou a página de detalhes com resumo visual e cards. A v1.10.0 (versão 20) adicionou anexos TSSR, DOC-D e DWG com upload para o Google Drive. A v1.11.0 (versão 21) adicionou latitude, longitude e a seção de mapa na página de detalhes. A v1.12.0 (versão 22) passou a aceitar coordenadas em decimal ou graus e a exibir os dois formatos nos detalhes. A v1.12.1 (versão 23) moveu a seção de mapa para logo abaixo de Site e detentora. A v1.13.0 (versão 24) adicionou o checklist com as tarefas MOS, Instalação e RFA. A v1.14.0 (versão 25) adicionou a seção de rejeições com prazo de resolução e status. A v1.14.1 (versão 26) corrigiu o limite de colunas na migração da coluna legada `urlAntiga`, que impedia o carregamento dos serviços em planilhas com 26 colunas. A v1.14.2 (versão 27) moveu a seção de rejeições para logo abaixo do mapa. A v1.15.0 (versão 28) adicionou o retorno a campo nas rejeições e passou o formulário para um modal. A v1.15.1 (versão 29) transformou o checklist em uma timeline vertical. A v1.16.0 (versão 30) removeu o armazenamento em JSON: anexos, checklist e rejeições agora ficam em abas separadas (`Anexos`, `Checklist` e `Rejeicoes`). A v1.17.0 (versão 31) tornou as tarefas do checklist configuráveis, com ordem e exigência de anexo para conclusão. A v1.17.1 (versão 32) passou a abrir um modal de anexo ao tentar concluir uma tarefa que exige documento. A v1.17.2 (versão 33) melhorou o cabeçalho da página de detalhes, com descrição, tags e metadados do serviço. A v1.17.3 (versão 34) ajustou o espaçamento inferior do cabeçalho. A v1.17.4 (versão 35) corrigiu a sobreposição das seções sobre o cabeçalho durante o scroll. A v1.18.0 (versão 36) adicionou a seção de comentários abaixo das rejeições. A v1.18.1 (versão 37) passou a registrar o e-mail do autor de cada comentário. A v1.18.2 (versão 38) reorganizou a página de configurações em blocos de classificação, responsáveis e checklist. A v1.19.0 (versão 39) adicionou a página de cronograma com calendário de segunda a sexta. A v1.20.0 (versão 40) substituiu o calendário pelo cronograma em gráfico de Gantt, gerado pelo checklist em cascata com o SLA em dias úteis de cada tarefa.
 
 Para liberar o acesso a outras pessoas, altere `webapp.access` em `server/appsscript.json` para `DOMAIN` (somente o domínio) ou `ANYONE`/`ANYONE_ANONYMOUS` (público), faça o push e crie uma nova versão/implantação. Também é possível editar o acesso em **Implantar → Gerenciar implantações**.
 
 ## Testes
+
+### Verificação de tipos
+
+```bash
+npm run typecheck
+```
+
+O frontend é escrito em TypeScript; o backend do Apps Script (`server/Code.js`) permanece em JavaScript.
 
 ### Testes locais
 
@@ -317,10 +332,10 @@ Ela cobre:
 - configurações padrão, salvamento e bloqueio de remoção de opções em uso;
 - upload, persistência, atualização e remoção de anexos;
 - checklist padrão, marcação, desmarcação e persistência das tarefas;
-- configuração de tarefas do checklist com ordem e exigência de anexo;
+- configuração de tarefas do checklist com ordem, SLA e exigência de anexo;
 - registro, resolução e remoção de rejeições com prazo e retorno a campo;
 - registro e remoção de comentários;
-- registro e remoção de atividades do cronograma, com bloqueio de fins de semana;
+- registro e remoção de atividades do cronograma legado, com bloqueio de fins de semana;
 - execução da suíte de integração do Apps Script sem tocar na planilha de produção.
 
 ### Ambiente de teste no Google Apps Script
@@ -350,7 +365,7 @@ O redirecionamento para a planilha de teste é feito por uma variável global em
 
 Categorias, status e criticidades estão em dois lugares e devem ser mantidos em sincronia:
 
-- `src/constants.js` — opções exibidas no formulário, filtros e tags.
+- `src/constants.ts` — opções exibidas no formulário, filtros e tags.
 - `server/Code.js` — validação no servidor (`CATEGORIAS`, `STATUS`, `CRITICIDADES`).
 
-As cores das tags seguem os tipos do Carbon em `src/constants.js` (`STATUS_TAG_TYPE` e `CRITICIDADE_TAG_TYPE`).
+As cores das tags seguem os tipos do Carbon em `src/constants.ts` (`STATUS_TAG_TYPE` e `CRITICIDADE_TAG_TYPE`).

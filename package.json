@@ -3,11 +3,12 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "description": "CRUD de serviços com React, Vite, IBM Carbon e Google Sheets",
+  "description": "CRUD de serviços com React, TypeScript, Vite, IBM Carbon e Google Sheets",
   "scripts": {
     "dev": "vite",
     "build": "vite build && node scripts/copy-to-gas.mjs",
     "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
     "test": "node --test tests/backend.test.js",
     "test:watch": "node --test --watch tests/backend.test.js",
     "gas:push": "npm run build && clasp push",
@@ -23,12 +24,15 @@
   },
   "devDependencies": {
     "@google/clasp": "^3.4.1",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^5.2.0",
     "sass": "^1.109.0",
+    "typescript": "^7.0.2",
     "vite": "^7.3.8",
     "vite-plugin-singlefile": "^2.3.4"
   },
-  "main": "vite.config.js",
+  "main": "vite.config.ts",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/eduardo-pacheco-dev/afl-docs-projeto-nokia.git"

@@ -1055,15 +1055,15 @@ test('migra colunas JSON antigas para as abas relacionadas', () => {
   assert.equal(parseBooleanForTest(checklistRows[2]), true);
 });
 
-test('configura tarefas do checklist com ordem e exigência de anexo', () => {
+test('configura tarefas do checklist com ordem, SLA e exigência de anexo', () => {
   const gas = createGas();
   const config = gas.api.obterConfiguracoes();
   const saved = gas.api.salvarConfiguracoes({
     ...config,
     checklist: [
-      { id: 'RFA', label: 'RFA', requerAnexo: false },
-      { id: 'VALIDACAO', label: 'Validação final', requerAnexo: true },
-      { id: 'MOS', label: 'MOS', requerAnexo: true },
+      { id: 'RFA', label: 'RFA', requerAnexo: false, slaDias: 2 },
+      { id: 'VALIDACAO', label: 'Validação final', requerAnexo: true, slaDias: 5 },
+      { id: 'MOS', label: 'MOS', requerAnexo: true, slaDias: 1 },
     ],
   });
 
@@ -1072,6 +1072,16 @@ test('configura tarefas do checklist com ordem e exigência de anexo', () => {
     'RFA|Validação final|MOS'
   );
   assert.equal(saved.checklist[1].requerAnexo, true);
+  assert.equal(saved.checklist[1].slaDias, 5);
+
+  const configSheet = gas.internals
+    .getSpreadsheet_()
+    .getSheetByName('Configuracoes');
+  const configHeaders = configSheet
+    .getRange(1, 1, 1, gas.internals.CONFIG_HEADERS.length)
+    .getValues()[0];
+
+  assert.equal(configHeaders.includes('slaDias'), true);
 
   const criado = gas.api.criarServico(VALID_PAYLOAD);
 
@@ -1080,6 +1090,8 @@ test('configura tarefas do checklist com ordem e exigência de anexo', () => {
     'RFA|Validação final|MOS'
   );
   assert.equal(criado.checklist[1].requerAnexo, true);
+  assert.equal(criado.checklist[1].slaDias, 5);
+  assert.equal(criado.checklist[0].slaDias, 2);
 
   expectThrows(
     () => gas.api.atualizarChecklist(criado.id, 'VALIDACAO', true),
@@ -1099,6 +1111,34 @@ test('configura tarefas do checklist com ordem e exigência de anexo', () => {
   );
 
   assert.equal(marcado.checklist[1].concluido, true);
+  assert.equal(marcado.checklist[1].slaDias, 5);
+});
+
+test('rejeita SLA de checklist inválido', () => {
+  const gas = createGas();
+  const config = gas.api.obterConfiguracoes();
+
+  expectThrows(
+    () =>
+      gas.api.salvarConfiguracoes({
+        ...config,
+        checklist: [
+          { id: 'MOS', label: 'MOS', requerAnexo: false, slaDias: 0 },
+        ],
+      }),
+    /entre 1 e 365 dias úteis/
+  );
+
+  expectThrows(
+    () =>
+      gas.api.salvarConfiguracoes({
+        ...config,
+        checklist: [
+          { id: 'MOS', label: 'MOS', requerAnexo: false, slaDias: 'abc' },
+        ],
+      }),
+    /número inteiro de dias úteis/
+  );
 });
 
 test('remove tarefas do checklist ao salvar a configuração', () => {
