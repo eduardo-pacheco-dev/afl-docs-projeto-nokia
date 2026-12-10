@@ -4,7 +4,7 @@ CRUD de serviços feito com **React + TypeScript + Vite**, publicado como **web 
 
 ## Recursos
 
-- Listagem com ordenação por coluna, busca, filtro por status, paginação e visualizações em **tabela** ou **cartões**.
+- Listagem com ordenação por coluna, busca, filtro por status, paginação, **progresso do checklist** na tabela e visualizações em **tabela** ou **cartões**.
 - Criação e edição em modal com três etapas: **Informações gerais**, **Responsáveis e site** e **Identificadores**.
 - Página de **Configurações** para gerenciar categorias, status, criticidades, projetos, responsáveis, responsáveis técnicos, responsáveis analistas e as tarefas do checklist, com arrastar e soltar, edição inline e SLA por tarefa.
 - Página de **detalhes do serviço** com todas as informações, responsáveis, site, identificadores, datas e ações de editar/excluir.

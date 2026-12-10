@@ -24,7 +24,7 @@ import CatalogEmptyState from '../atoms/CatalogEmptyState';
 import StatusTag from '../atoms/StatusTag';
 import CriticidadeTag from '../atoms/CriticidadeTag';
 import ServiceClassification from '../molecules/ServiceClassification';
-import ServiceIdentifiers from '../molecules/ServiceIdentifiers';
+import ServiceProgress from '../molecules/ServiceProgress';
 import ServiceResponsibles from '../molecules/ServiceResponsibles';
 import ServiceCard from '../molecules/ServiceCard';
 import ServiceFilters, { type CatalogView } from '../molecules/ServiceFilters';
@@ -38,7 +38,7 @@ const HEADERS = [
   { key: 'responsaveis', header: 'Responsáveis' },
   { key: 'status', header: 'Status' },
   { key: 'criticidade', header: 'Criticidade' },
-  { key: 'identificadores', header: 'Identificadores' },
+  { key: 'progresso', header: 'Progresso' },
   { key: 'atualizadoEm', header: 'Atualizado em' },
   { key: 'acoes', header: 'Ações' },
 ];
@@ -50,7 +50,7 @@ interface ServiceRow {
   responsaveis: string;
   status: string;
   criticidade: string;
-  identificadores: string;
+  progresso: string;
   atualizadoEm: string;
   acoes: string;
 }
@@ -110,7 +110,7 @@ export default function ServicesTable({
         responsaveis: '',
         status: service.status,
         criticidade: service.criticidade,
-        identificadores: '',
+        progresso: '',
         atualizadoEm: formatDate(service.atualizadoEm),
         acoes: '',
       })),
@@ -205,7 +205,7 @@ export default function ServicesTable({
                         header,
                         isSortable:
                           header.key !== 'acoes' &&
-                          header.key !== 'identificadores' &&
+                          header.key !== 'progresso' &&
                           header.key !== 'responsaveis',
                       });
 
@@ -274,10 +274,10 @@ export default function ServicesTable({
                             );
                           }
 
-                          if (cell.info.header === 'identificadores') {
+                          if (cell.info.header === 'progresso') {
                             return (
                               <TableCell key={cell.id}>
-                                <ServiceIdentifiers service={service} />
+                                <ServiceProgress service={service} />
                               </TableCell>
                             );
                           }
