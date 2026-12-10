@@ -71,6 +71,7 @@ export interface ServicePayload {
   criticidade: string;
   aflCode: string;
   oc: string;
+  rom: string;
   osFamEntrega: string;
   osFamInstalacao: string;
   osFamPanoramica: string;

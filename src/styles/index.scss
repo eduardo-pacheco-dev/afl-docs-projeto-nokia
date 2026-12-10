@@ -587,6 +587,27 @@ body {
   margin: 0;
 }
 
+.details-card__action {
+  margin-inline-start: auto;
+  flex-shrink: 0;
+}
+
+.section-form__notification {
+  margin-block-end: spacing.$spacing-05;
+}
+
+.section-form__fields {
+  display: grid;
+  gap: spacing.$spacing-05;
+}
+
+.section-form__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: spacing.$spacing-03;
+  margin-block-start: spacing.$spacing-05;
+}
+
 .details-description {
   @include type.type-style('body-01');
 
@@ -908,7 +929,7 @@ body {
 
 .attachments-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
   gap: spacing.$spacing-05;
 }
 

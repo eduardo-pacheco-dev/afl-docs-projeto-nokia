@@ -8,7 +8,8 @@ CRUD de serviços feito com **React + TypeScript + Vite**, publicado como **web 
 - Criação e edição em modal com três etapas: **Informações gerais**, **Responsáveis e site** e **Identificadores**.
 - Página de **Configurações** para gerenciar categorias, status, criticidades, projetos, responsáveis, responsáveis técnicos, responsáveis analistas e as tarefas do checklist, com arrastar e soltar, edição inline e SLA por tarefa.
 - Página de **detalhes do serviço** com todas as informações, responsáveis, site, identificadores, datas e ações de editar/excluir.
-- Seção de **anexos** no detalhe do serviço com upload para o Google Drive, organizada por tipo: **TSSR**, **DOC-D** e **DWG**.
+- **Edição inline por seção** na página de detalhes: descrição, identificadores, site e detentora, localização e responsáveis podem ser alterados no próprio cartão, sem abrir o formulário completo.
+- Seção de **anexos** no detalhe do serviço com upload para o Google Drive, organizada por tipo: **TSSR**, **DOC-D**, **DWG**, **Nota Fiscal**, **FAM Entrega**, **FAM Instalação** e **FAM Panorâmica**.
 - Campos de **latitude** e **longitude** no cadastro, aceitando decimal ou graus, e seção de **mapa** na página de detalhes com link para abrir no Google Maps.
 - A página de detalhes mostra as coordenadas em **decimal e em graus, minutos e segundos**.
 - **Checklist** por serviço em formato de **timeline**, com as tarefas **MOS**, **Instalação** e **RFA**, incluindo SLA, progresso e data de conclusão.
@@ -147,7 +148,8 @@ O escopo `drive` (e não `drive.file`) é necessário porque `DriveApp.getFolder
 | `status` | Ativo, Em manutenção, Em desenvolvimento ou Inativo |
 | `criticidade` | Alta, Média ou Baixa |
 | `aflCode` | AFL Code (opcional) |
-| `oc` | OC — Ordem Complexa (opcional) |
+| `oc` | OC — Ordem Complexa (opcional, **única** entre os serviços) |
+| `rom` | ROM (opcional) |
 | `osFamEntrega` | OS FAM Entrega (opcional) |
 | `osFamInstalacao` | OS FAM Instalação (opcional) |
 | `osFamPanoramica` | OS FAM Panorâmica (opcional) |
@@ -203,7 +205,7 @@ Os dados relacionados ficam em **abas separadas**, uma linha por registro, sem J
 | --- | --- |
 | `id` | ID do arquivo no Google Drive |
 | `servicoId` | ID do serviço |
-| `tipo` | `TSSR`, `DOC-D` ou `DWG` |
+| `tipo` | `TSSR`, `DOC-D`, `DWG`, `NOTA-FISCAL`, `FAM-ENTREGA`, `FAM-INSTALACAO` ou `FAM-PANORAMICA` |
 | `nome` | Nome original do arquivo |
 | `url` | Link do arquivo no Drive |
 | `tamanho` | Tamanho em bytes |
@@ -255,7 +257,7 @@ Cada serviço pode ter vários comentários, exibidos abaixo das rejeições na 
 
 ### Anexos no Google Drive
 
-A seção **Anexos** da página de detalhes permite enviar arquivos para três tipos: **TSSR**, **DOC-D** e **DWG**. Cada serviço pode ter vários arquivos do mesmo tipo. Todos os tipos aceitam **PDF**, **Word** e **Excel**; o tipo **DWG** aceita também arquivos `.dwg` e `.dxf`.
+A seção **Anexos** da página de detalhes permite enviar arquivos para sete tipos: **TSSR**, **DOC-D**, **DWG**, **Nota Fiscal**, **FAM Entrega**, **FAM Instalação** e **FAM Panorâmica**. Cada serviço pode ter vários arquivos do mesmo tipo. Todos os tipos aceitam **PDF**, **Word** e **Excel**; o tipo **DWG** aceita também arquivos `.dwg` e `.dxf`.
 
 - Os arquivos são gravados no Drive na pasta `Gestão de Serviços - Anexos`, dentro de uma subpasta por serviço no formato `Nome - AFL Code - OC [id]` (o AFL Code e a OC só aparecem quando preenchidos). O `[id]` no final é o identificador do serviço e garante que a pasta continue sendo encontrada após renomear; pastas antigas no formato `Nome [id]` são renomeadas automaticamente no próximo upload.
 - Os metadados (`id`, `servicoId`, `tipo`, `nome`, `url`, `tamanho`, `mimeType`, `criadoEm`) ficam na aba `Anexos`, uma linha por arquivo.

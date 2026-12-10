@@ -29,30 +29,17 @@ export const SERVICE_FORM_STEPS: FormStep[] = [
 /**
  * Converte um serviço persistido no estado editável do formulário.
  */
-export function toFormState(
-  service: Service | null,
-  config: AppConfig
-): ServiceFormState {
-  const statusPadrao = config.status[0] || 'Ativo';
-  const criticidadePadrao = config.criticidades[0] || 'Média';
-
-  if (!service) {
-    return {
-      ...EMPTY_SERVICE,
-      status: statusPadrao,
-      criticidade: criticidadePadrao,
-    };
-  }
-
+export function serviceToFormState(service: Service): ServiceFormState {
   return {
     nome: service.nome || '',
     descricao: service.descricao || '',
     categoria: service.categoria || '',
     responsavel: service.responsavel || '',
-    status: service.status || statusPadrao,
-    criticidade: service.criticidade || criticidadePadrao,
+    status: service.status || '',
+    criticidade: service.criticidade || '',
     aflCode: service.aflCode || '',
     oc: service.oc || '',
+    rom: service.rom || '',
     osFamEntrega: service.osFamEntrega || '',
     osFamInstalacao: service.osFamInstalacao || '',
     osFamPanoramica: service.osFamPanoramica || '',
@@ -65,6 +52,30 @@ export function toFormState(
     projeto: service.projeto || '',
     latitude: service.latitude || '',
     longitude: service.longitude || '',
+  };
+}
+
+/**
+ * Converte um serviço (ou o formulário vazio) no estado editável do formulário.
+ */
+export function toFormState(
+  service: Service | null,
+  config: AppConfig
+): ServiceFormState {
+  if (!service) {
+    return {
+      ...EMPTY_SERVICE,
+      status: config.status[0] || 'Ativo',
+      criticidade: config.criticidades[0] || 'Média',
+    };
+  }
+
+  const form = serviceToFormState(service);
+
+  return {
+    ...form,
+    status: form.status || config.status[0] || 'Ativo',
+    criticidade: form.criticidade || config.criticidades[0] || 'Média',
   };
 }
 
@@ -99,6 +110,7 @@ export function toServicePayload(form: ServiceFormState): ServicePayload {
     criticidade: form.criticidade,
     aflCode: form.aflCode.trim(),
     oc: form.oc.trim(),
+    rom: form.rom.trim(),
     osFamEntrega: form.osFamEntrega.trim(),
     osFamInstalacao: form.osFamInstalacao.trim(),
     osFamPanoramica: form.osFamPanoramica.trim(),
@@ -173,14 +185,13 @@ export function validateServiceForm(
 }
 
 /**
- * Valida somente os campos pertencentes a uma etapa do formulário.
+ * Valida somente os campos informados do formulário.
  */
-export function validateServiceStep(
-  stepIndex: number,
+export function validateServiceFields(
+  fields: ServiceFormField[],
   form: ServiceFormState
 ): ServiceFormErrors {
   const allErrors = validateServiceForm(form);
-  const fields = SERVICE_FORM_STEPS[stepIndex]?.fields || [];
   const errors: ServiceFormErrors = {};
 
   (Object.keys(allErrors) as ServiceFormField[]).forEach((field) => {
@@ -190,4 +201,17 @@ export function validateServiceStep(
   });
 
   return errors;
+}
+
+/**
+ * Valida somente os campos pertencentes a uma etapa do formulário.
+ */
+export function validateServiceStep(
+  stepIndex: number,
+  form: ServiceFormState
+): ServiceFormErrors {
+  return validateServiceFields(
+    SERVICE_FORM_STEPS[stepIndex]?.fields || [],
+    form
+  );
 }

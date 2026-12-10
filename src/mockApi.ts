@@ -28,7 +28,15 @@ const STORAGE_KEY = 'gestao-servicos:mock:v1';
 const CONFIG_KEY = 'gestao-servicos:config:v1';
 const LATENCY = 250;
 const MOCK_ANEXO_MAX_BYTES = 2 * 1024 * 1024;
-const TIPOS_ANEXO = ['TSSR', 'DOC-D', 'DWG'];
+const TIPOS_ANEXO = [
+  'TSSR',
+  'DOC-D',
+  'DWG',
+  'NOTA-FISCAL',
+  'FAM-ENTREGA',
+  'FAM-INSTALACAO',
+  'FAM-PANORAMICA',
+];
 const MOCK_USER_EMAIL = 'dev@local';
 
 function delay<T>(value: T): Promise<T> {
@@ -53,12 +61,22 @@ function createId(): string {
 
 type BaseServiceInput = Omit<
   Service,
-  'projeto' | 'criadoEm' | 'atualizadoEm' | 'latitude' | 'longitude'
+  | 'projeto'
+  | 'criadoEm'
+  | 'atualizadoEm'
+  | 'latitude'
+  | 'longitude'
+  | 'rom'
 > &
   Partial<
     Pick<
       Service,
-      'projeto' | 'criadoEm' | 'atualizadoEm' | 'latitude' | 'longitude'
+      | 'projeto'
+      | 'criadoEm'
+      | 'atualizadoEm'
+      | 'latitude'
+      | 'longitude'
+      | 'rom'
     >
   >;
 
@@ -69,6 +87,7 @@ function baseService(service: BaseServiceInput): Service {
     atualizadoEm: '',
     latitude: '',
     longitude: '',
+    rom: '',
     ...service,
   };
 }
@@ -324,6 +343,7 @@ function normalize(payload: ServicePayload): ServicePayload {
     criticidade: service.criticidade,
     aflCode: service.aflCode.trim(),
     oc: service.oc.trim(),
+    rom: service.rom.trim(),
     osFamEntrega: service.osFamEntrega.trim(),
     osFamInstalacao: service.osFamInstalacao.trim(),
     osFamPanoramica: service.osFamPanoramica.trim(),
@@ -337,6 +357,28 @@ function normalize(payload: ServicePayload): ServicePayload {
     latitude,
     longitude,
   };
+}
+
+function validarOcUnica(
+  services: Service[],
+  oc: string,
+  ignorarId?: string
+): void {
+  const chave = String(oc || '').trim().toUpperCase();
+
+  if (!chave) {
+    return;
+  }
+
+  const conflito = services.some(
+    (service) =>
+      service.id !== ignorarId &&
+      String(service.oc || '').trim().toUpperCase() === chave
+  );
+
+  if (conflito) {
+    throw new Error('Já existe um serviço com esta OC.');
+  }
 }
 
 function serviceIndex(services: Service[], id: string): number {
@@ -400,10 +442,14 @@ export const mockApi = {
   async criar(payload: ServicePayload): Promise<Service> {
     const services = read();
     const config = readConfig();
+    const normalizado = normalize(payload);
+
+    validarOcUnica(services, normalizado.oc);
+
     const now = new Date().toISOString();
     const service: Service = {
       id: createId(),
-      ...normalize(payload),
+      ...normalizado,
       anexos: [],
       checklist: defaultChecklist(config),
       rejeicoes: [],
@@ -420,9 +466,13 @@ export const mockApi = {
     const services = read();
     const index = serviceIndex(services, id);
     const config = readConfig();
+    const normalizado = normalize(payload);
+
+    validarOcUnica(services, normalizado.oc, id);
+
     const updated: Service = {
       ...services[index],
-      ...normalize(payload),
+      ...normalizado,
       checklist: normalizeServiceChecklist(
         services[index].checklist,
         config
@@ -457,7 +507,9 @@ export const mockApi = {
     const tipoAnexo = String(tipo || '').trim().toUpperCase();
 
     if (!TIPOS_ANEXO.includes(tipoAnexo)) {
-      throw new Error('Tipo de anexo inválido. Use TSSR, DOC-D ou DWG.');
+      throw new Error(
+        `Tipo de anexo inválido. Use ${TIPOS_ANEXO.join(', ')}.`
+      );
     }
     if (!arquivo || !arquivo.nome || !arquivo.base64) {
       throw new Error('Arquivo não informado.');

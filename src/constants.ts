@@ -65,6 +65,30 @@ export const ATTACHMENT_TYPES: AttachmentType[] = [
     description: 'Desenho técnico em AutoCAD.',
     accept: ['.dwg', '.dxf', ...DOCUMENT_ACCEPT],
   },
+  {
+    id: 'NOTA-FISCAL',
+    label: 'Nota Fiscal',
+    description: 'Nota fiscal do serviço ou do equipamento.',
+    accept: [...DOCUMENT_ACCEPT],
+  },
+  {
+    id: 'FAM-ENTREGA',
+    label: 'FAM Entrega',
+    description: 'Documento da FAM de entrega.',
+    accept: [...DOCUMENT_ACCEPT],
+  },
+  {
+    id: 'FAM-INSTALACAO',
+    label: 'FAM Instalação',
+    description: 'Documento da FAM de instalação.',
+    accept: [...DOCUMENT_ACCEPT],
+  },
+  {
+    id: 'FAM-PANORAMICA',
+    label: 'FAM Panorâmica',
+    description: 'Documento da FAM panorâmica.',
+    accept: [...DOCUMENT_ACCEPT],
+  },
 ];
 
 export const ATTACHMENT_MAX_BYTES = 40 * 1024 * 1024;
@@ -88,6 +112,7 @@ export const EMPTY_SERVICE: ServiceFormState = {
   criticidade: 'Média',
   aflCode: '',
   oc: '',
+  rom: '',
   osFamEntrega: '',
   osFamInstalacao: '',
   osFamPanoramica: '',

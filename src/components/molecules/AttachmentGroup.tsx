@@ -17,7 +17,7 @@ export interface AttachmentGroupProps {
 }
 
 /**
- * Grupo de anexos de um mesmo tipo (TSSR, DOC-D ou DWG).
+ * Grupo de anexos de um mesmo tipo de documento.
  */
 export default function AttachmentGroup({
   type,

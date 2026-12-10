@@ -288,6 +288,7 @@ export default function App() {
           <ServiceDetailsPage
             service={selectedService}
             loading={loading}
+            config={config}
             onEdit={openEdit}
             onDelete={openDelete}
             onServiceUpdated={handleServiceUpdated}

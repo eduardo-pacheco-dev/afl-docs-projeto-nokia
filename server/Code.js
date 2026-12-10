@@ -104,6 +104,8 @@ const HEADERS = [
   'projeto',
   'latitude',
   'longitude',
+  // Novas colunas entram sempre no fim para não deslocar dados existentes.
+  'rom',
 ];
 
 const CHECKLIST_ITENS = [
@@ -112,7 +114,15 @@ const CHECKLIST_ITENS = [
   { id: 'RFA', label: 'RFA', requerAnexo: false, slaDias: 1 },
 ];
 
-const ANEXO_TIPOS = ['TSSR', 'DOC-D', 'DWG'];
+const ANEXO_TIPOS = [
+  'TSSR',
+  'DOC-D',
+  'DWG',
+  'NOTA-FISCAL',
+  'FAM-ENTREGA',
+  'FAM-INSTALACAO',
+  'FAM-PANORAMICA',
+];
 const ANEXO_FOLDER_NAME = 'Gestão de Serviços - Anexos';
 const ANEXO_MAX_BYTES = 40 * 1024 * 1024;
 
@@ -224,6 +234,8 @@ function criarServico(payload) {
   lock.waitLock(10000);
   try {
     const sheet = getSheet_();
+    validarOcUnica_(sheet, data.oc);
+
     const now = new Date().toISOString();
     const service = {
       id: Utilities.getUuid(),
@@ -271,6 +283,8 @@ function atualizarServico(id, payload) {
     if (rowIndex === -1) {
       throw new Error('Serviço não encontrado. Atualize a página e tente novamente.');
     }
+
+    validarOcUnica_(sheet, data.oc, serviceId);
 
     const existing = rowToService_(sheet.getRange(rowIndex, 1, 1, HEADERS.length).getValues()[0]);
     const updated = {
@@ -329,7 +343,7 @@ function excluirServico(id) {
  * Anexa um arquivo a um serviço, salvando-o no Google Drive.
  *
  * @param {string} servicoId ID do serviço.
- * @param {string} tipo Tipo do anexo: TSSR, DOC-D ou DWG.
+ * @param {string} tipo Tipo do anexo (TSSR, DOC-D, DWG, Nota Fiscal ou FAM).
  * @param {{ nome: string, mimeType: string, base64: string }} arquivo
  * @return {Object} Serviço atualizado.
  */
@@ -341,7 +355,9 @@ function anexarArquivo(servicoId, tipo, arquivo) {
     throw new Error('Serviço não informado.');
   }
   if (!ANEXO_TIPOS.includes(tipoAnexo)) {
-    throw new Error('Tipo de anexo inválido. Use TSSR, DOC-D ou DWG.');
+    throw new Error(
+      `Tipo de anexo inválido. Use ${ANEXO_TIPOS.join(', ')}.`
+    );
   }
   if (!arquivo || typeof arquivo !== 'object') {
     throw new Error('Arquivo não informado.');
@@ -1284,6 +1300,7 @@ function formatarColunasTexto_(sheet) {
     'atualizadoEm',
     'aflCode',
     'oc',
+    'rom',
     'osFamEntrega',
     'osFamInstalacao',
     'osFamPanoramica',
@@ -1724,6 +1741,48 @@ function findRowIndex_(sheet, id) {
   const ids = sheet.getRange(2, 1, lastRow - 1, 1).getValues();
   const index = ids.findIndex((row) => String(row[0]).trim() === id);
   return index === -1 ? -1 : index + 2;
+}
+
+/**
+ * Garante que a OC informada não esteja em uso por outro serviço. A comparação
+ * ignora maiúsculas/minúsculas e espaços nas pontas; OC vazia é permitida em
+ * mais de um serviço.
+ *
+ * @param {GoogleAppsScript.Spreadsheet.Sheet} sheet
+ * @param {string} oc
+ * @param {string} [ignorarId] Serviço que pode manter a própria OC.
+ */
+function validarOcUnica_(sheet, oc, ignorarId) {
+  const chave = normalizeText_(oc).toUpperCase();
+
+  if (!chave) {
+    return;
+  }
+
+  const lastRow = sheet.getLastRow();
+
+  if (lastRow < 2) {
+    return;
+  }
+
+  const ocIndex = HEADERS.indexOf('oc');
+  const idIndex = HEADERS.indexOf('id');
+  const rows = sheet
+    .getRange(2, 1, lastRow - 1, HEADERS.length)
+    .getValues();
+  const conflito = rows.find((row) => {
+    const id = String(row[idIndex] || '').trim();
+
+    if (ignorarId && id === ignorarId) {
+      return false;
+    }
+
+    return String(row[ocIndex] || '').trim().toUpperCase() === chave;
+  });
+
+  if (conflito) {
+    throw new Error('Já existe um serviço com esta OC.');
+  }
 }
 
 /**
@@ -2382,6 +2441,7 @@ function normalizePayload_(payload) {
   const criticidade = normalizeText_(payload.criticidade);
   const aflCode = normalizeText_(payload.aflCode).slice(0, 80);
   const oc = normalizeText_(payload.oc).slice(0, 80);
+  const rom = normalizeText_(payload.rom).slice(0, 80);
   const osFamEntrega = normalizeText_(payload.osFamEntrega).slice(0, 80);
   const osFamInstalacao = normalizeText_(payload.osFamInstalacao).slice(0, 80);
   const osFamPanoramica = normalizeText_(payload.osFamPanoramica).slice(0, 80);
@@ -2432,6 +2492,7 @@ function normalizePayload_(payload) {
     criticidade,
     aflCode,
     oc,
+    rom,
     osFamEntrega,
     osFamInstalacao,
     osFamPanoramica,

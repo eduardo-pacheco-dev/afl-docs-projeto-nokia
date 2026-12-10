@@ -186,6 +186,7 @@ function executarTestesBackend() {
         payloadTeste_({
           aflCode: ' AFL-001 ',
           oc: 'OC-2026-001',
+          rom: ' ROM-001 ',
           osFamEntrega: 'OS-ENT-001',
           osFamInstalacao: 'OS-INST-001',
           osFamPanoramica: 'OS-PAN-001',
@@ -194,6 +195,7 @@ function executarTestesBackend() {
 
       assertEqual_(criado.aflCode, 'AFL-001', 'AFL Code incorreto.');
       assertEqual_(criado.oc, 'OC-2026-001', 'OC incorreta.');
+      assertEqual_(criado.rom, 'ROM-001', 'ROM incorreta.');
       assertEqual_(criado.osFamEntrega, 'OS-ENT-001', 'OS FAM Entrega incorreta.');
       assertEqual_(
         criado.osFamInstalacao,
@@ -210,6 +212,7 @@ function executarTestesBackend() {
       assertTrue_(Boolean(salvo), 'O serviço com identificadores não foi listado.');
       assertEqual_(salvo.aflCode, 'AFL-001', 'AFL Code não foi persistido.');
       assertEqual_(salvo.oc, 'OC-2026-001', 'OC não foi persistida.');
+      assertEqual_(salvo.rom, 'ROM-001', 'ROM não foi persistida.');
       assertEqual_(salvo.osFamEntrega, 'OS-ENT-001', 'OS FAM Entrega não foi persistida.');
       assertEqual_(
         salvo.osFamInstalacao,
@@ -220,6 +223,19 @@ function executarTestesBackend() {
         salvo.osFamPanoramica,
         'OS-PAN-001',
         'OS FAM Panorâmica não foi persistida.'
+      );
+    });
+
+    teste('rejeita OC duplicada', () => {
+      criarServico(payloadTeste_({ oc: 'OC-UNICA' }));
+
+      assertThrows_(
+        () =>
+          criarServico(
+            payloadTeste_({ nome: 'Outro serviço', oc: ' oc-unica ' })
+          ),
+        'OC',
+        'A OC duplicada deveria ser rejeitada.'
       );
     });
 
@@ -302,6 +318,7 @@ function executarTestesBackend() {
       const emGraus = criarServico(
         payloadTeste_({
           nome: 'Serviço em graus',
+          oc: 'OC-GRAUS',
           latitude: '23°33\'01.8"S',
           longitude: '46°38\'00"W',
         })
@@ -465,8 +482,8 @@ function executarTestesBackend() {
     });
 
     teste('ordena a listagem por nome', () => {
-      criarServico(payloadTeste_({ nome: 'Zeta Serviço' }));
-      criarServico(payloadTeste_({ nome: 'Alfa Serviço' }));
+      criarServico(payloadTeste_({ nome: 'Zeta Serviço', oc: 'OC-ZETA' }));
+      criarServico(payloadTeste_({ nome: 'Alfa Serviço', oc: 'OC-ALFA' }));
 
       const servicos = listarServicos();
       assertEqual_(servicos.length, 2, 'Deveriam existir dois serviços.');

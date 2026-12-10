@@ -43,6 +43,16 @@ export default function IdentifiersStep({
         />
 
         <TextInput
+          id="servico-rom"
+          labelText="ROM"
+          placeholder="Ex.: ROM-001"
+          value={form.rom}
+          onChange={updateField('rom')}
+          maxLength={80}
+          disabled={saving}
+        />
+
+        <TextInput
           id="servico-os-fam-entrega"
           labelText="OS FAM Entrega"
           placeholder="Ex.: OS-450001"

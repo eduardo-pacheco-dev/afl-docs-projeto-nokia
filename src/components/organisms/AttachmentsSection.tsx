@@ -19,7 +19,7 @@ export interface AttachmentsSectionProps {
 }
 
 /**
- * Seção de anexos (TSSR, DOC-D e DWG) de um serviço.
+ * Seção de anexos do serviço, agrupados por tipo de documento.
  */
 export default function AttachmentsSection({
   service,

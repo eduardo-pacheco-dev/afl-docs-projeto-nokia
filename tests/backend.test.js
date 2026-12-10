@@ -11,6 +11,7 @@ const VALID_PAYLOAD = {
   criticidade: 'Média',
   aflCode: 'AFL-001',
   oc: 'OC-2026-001',
+  rom: 'ROM-001',
   osFamEntrega: 'OS-ENT-001',
   osFamInstalacao: 'OS-INST-001',
   osFamPanoramica: 'OS-PAN-001',
@@ -186,8 +187,16 @@ test('cria um serviço e o retorna na listagem', () => {
 test('ordena a listagem por nome', () => {
   const gas = createGas();
 
-  gas.api.criarServico({ ...VALID_PAYLOAD, nome: 'Zeta Serviço' });
-  gas.api.criarServico({ ...VALID_PAYLOAD, nome: 'Alfa Serviço' });
+  gas.api.criarServico({
+    ...VALID_PAYLOAD,
+    nome: 'Zeta Serviço',
+    oc: 'OC-ZETA',
+  });
+  gas.api.criarServico({
+    ...VALID_PAYLOAD,
+    nome: 'Alfa Serviço',
+    oc: 'OC-ALFA',
+  });
 
   const servicos = gas.api.listarServicos();
 
@@ -203,6 +212,7 @@ test('persiste os identificadores operacionais', () => {
     ...VALID_PAYLOAD,
     aflCode: '  AFL-001  ',
     oc: 'OC-2026-001',
+    rom: '  ROM-001  ',
     osFamEntrega: 'OS-ENT-001',
     osFamInstalacao: 'OS-INST-001',
     osFamPanoramica: 'OS-PAN-001',
@@ -210,6 +220,7 @@ test('persiste os identificadores operacionais', () => {
 
   assert.equal(criado.aflCode, 'AFL-001');
   assert.equal(criado.oc, 'OC-2026-001');
+  assert.equal(criado.rom, 'ROM-001');
   assert.equal(criado.osFamEntrega, 'OS-ENT-001');
   assert.equal(criado.osFamInstalacao, 'OS-INST-001');
   assert.equal(criado.osFamPanoramica, 'OS-PAN-001');
@@ -217,9 +228,54 @@ test('persiste os identificadores operacionais', () => {
   const salvo = gas.api.listarServicos()[0];
   assert.equal(salvo.aflCode, 'AFL-001');
   assert.equal(salvo.oc, 'OC-2026-001');
+  assert.equal(salvo.rom, 'ROM-001');
   assert.equal(salvo.osFamEntrega, 'OS-ENT-001');
   assert.equal(salvo.osFamInstalacao, 'OS-INST-001');
   assert.equal(salvo.osFamPanoramica, 'OS-PAN-001');
+});
+
+test('rejeita OC duplicada no cadastro e na edição', () => {
+  const gas = createGas();
+  const primeiro = gas.api.criarServico(VALID_PAYLOAD);
+
+  expectThrows(
+    () =>
+      gas.api.criarServico({
+        ...VALID_PAYLOAD,
+        nome: 'Serviço com OC repetida',
+        oc: '  oc-2026-001  ',
+      }),
+    /OC/
+  );
+
+  const segundo = gas.api.criarServico({
+    ...VALID_PAYLOAD,
+    nome: 'Segundo serviço',
+    oc: 'OC-2026-002',
+  });
+
+  expectThrows(
+    () =>
+      gas.api.atualizarServico(segundo.id, {
+        ...VALID_PAYLOAD,
+        nome: 'Segundo serviço',
+        oc: 'OC-2026-001',
+      }),
+    /OC/
+  );
+
+  const mantido = gas.api.atualizarServico(primeiro.id, {
+    ...VALID_PAYLOAD,
+    nome: 'Primeiro serviço',
+    oc: 'OC-2026-001',
+  });
+
+  assert.equal(mantido.oc, 'OC-2026-001');
+
+  gas.api.criarServico({ ...VALID_PAYLOAD, nome: 'Sem OC A', oc: '' });
+  gas.api.criarServico({ ...VALID_PAYLOAD, nome: 'Sem OC B', oc: '' });
+
+  assert.equal(gas.api.listarServicos().length, 4);
 });
 
 test('persiste os responsáveis técnico e analista', () => {
@@ -303,6 +359,7 @@ test('aceita coordenadas em graus e converte para decimal', () => {
   const espacado = gas.api.criarServico({
     ...VALID_PAYLOAD,
     nome: 'Coordenada em graus sem símbolo',
+    oc: 'OC-GRAUS',
     latitude: '23 33 01.8 S',
     longitude: '46 38 00 W',
   });
@@ -746,8 +803,8 @@ test('executa a suíte de integração no ambiente de teste sem tocar na produç
     0,
     JSON.stringify(resultado.resultados, null, 2)
   );
-  assert.equal(resultado.total, 21);
-  assert.equal(resultado.sucesso, 21);
+  assert.equal(resultado.total, 22);
+  assert.equal(resultado.sucesso, 22);
 
   const producao = gas.api.listarServicos();
   assert.equal(producao.length, 1);
@@ -853,6 +910,33 @@ test('renomeia a pasta de anexos para incluir AFL Code e OC', () => {
   assert.equal(
     subpasta.getName(),
     `Portal de Testes - AFL-002 - OC-2026-002 [${criado.id}]`
+  );
+});
+
+test('aceita Nota Fiscal e anexos das FAMs', () => {
+  const gas = createGas();
+  const criado = gas.api.criarServico(VALID_PAYLOAD);
+  const base64 = Buffer.from('conteudo').toString('base64');
+  const tipos = [
+    'NOTA-FISCAL',
+    'FAM-ENTREGA',
+    'FAM-INSTALACAO',
+    'FAM-PANORAMICA',
+  ];
+
+  tipos.forEach((tipo, index) => {
+    gas.api.anexarArquivo(criado.id, tipo, {
+      nome: `documento-${index}.pdf`,
+      mimeType: 'application/pdf',
+      base64,
+    });
+  });
+
+  const salvo = gas.api.listarServicos().find((item) => item.id === criado.id);
+
+  assert.equal(
+    salvo.anexos.map((anexo) => anexo.tipo).join('|'),
+    tipos.join('|')
   );
 });
 

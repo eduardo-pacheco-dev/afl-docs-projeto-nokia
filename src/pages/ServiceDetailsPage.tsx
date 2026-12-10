@@ -21,7 +21,7 @@ import {
   TrashCan,
   UserMultiple,
 } from '@carbon/icons-react';
-import type { Service } from '../types';
+import type { AppConfig, Service } from '../types';
 import { formatCoordinateDMS, formatDateTime } from '../utils';
 import DetailsCard from '../components/atoms/DetailsCard';
 import DetailItem from '../components/atoms/DetailItem';
@@ -32,11 +32,13 @@ import CriticidadeTag from '../components/atoms/CriticidadeTag';
 import AttachmentsSection from '../components/organisms/AttachmentsSection';
 import ChecklistSection from '../components/organisms/ChecklistSection';
 import CommentsSection from '../components/organisms/CommentsSection';
+import EditableSection from '../components/organisms/EditableSection';
 import RejectionsSection from '../components/organisms/RejectionsSection';
 
 export interface ServiceDetailsPageProps {
   service: Service | null;
   loading: boolean;
+  config: AppConfig;
   onEdit: (service: Service) => void;
   onDelete: (service: Service) => void;
   onServiceUpdated: (service: Service) => void;
@@ -48,6 +50,7 @@ export interface ServiceDetailsPageProps {
 export default function ServiceDetailsPage({
   service,
   loading,
+  config,
   onEdit,
   onDelete,
   onServiceUpdated,
@@ -165,27 +168,80 @@ export default function ServiceDetailsPage({
           </Column>
         ) : (
           <>
-            <Column sm={4} md={8} lg={16}>
-              <AttachmentsSection
-                service={service}
-                onUpdated={onServiceUpdated}
-              />
-            </Column>
-
             <Column sm={4} md={8} lg={10}>
               <div className="details-stack">
-                <DetailsCard title="Sobre o serviço" icon={Document}>
+                <EditableSection
+                  service={service}
+                  title="Sobre o serviço"
+                  icon={Document}
+                  onUpdated={onServiceUpdated}
+                  fields={[
+                    {
+                      name: 'descricao',
+                      label: 'Descrição',
+                      placeholder: 'Descreva o objetivo e o escopo do serviço.',
+                      multiline: true,
+                      rows: 4,
+                      maxCount: 500,
+                    },
+                  ]}
+                >
                   <p className="details-description">
                     {service.descricao || 'Sem descrição cadastrada.'}
                   </p>
-                </DetailsCard>
+                </EditableSection>
 
-                <DetailsCard title="Identificadores" icon={Code}>
+                <EditableSection
+                  service={service}
+                  title="Identificadores"
+                  icon={Code}
+                  onUpdated={onServiceUpdated}
+                  fields={[
+                    {
+                      name: 'aflCode',
+                      label: 'AFL Code',
+                      placeholder: 'Ex.: AFL-001',
+                      maxLength: 80,
+                    },
+                    {
+                      name: 'oc',
+                      label: 'OC',
+                      placeholder: 'Ex.: OC-2026-001',
+                      helperText: 'Deve ser única entre os serviços.',
+                      maxLength: 80,
+                    },
+                    {
+                      name: 'rom',
+                      label: 'ROM',
+                      placeholder: 'Ex.: ROM-001',
+                      maxLength: 80,
+                    },
+                    {
+                      name: 'osFamEntrega',
+                      label: 'OS FAM Entrega',
+                      placeholder: 'Ex.: OS-ENT-001',
+                      maxLength: 80,
+                    },
+                    {
+                      name: 'osFamInstalacao',
+                      label: 'OS FAM Instalação',
+                      placeholder: 'Ex.: OS-INST-001',
+                      maxLength: 80,
+                    },
+                    {
+                      name: 'osFamPanoramica',
+                      label: 'OS FAM Panorâmica',
+                      placeholder: 'Ex.: OS-PAN-001',
+                      maxLength: 80,
+                    },
+                  ]}
+                >
                   <dl className="details-list">
                     <DetailItem label="AFL Code">
                       {service.aflCode}
                     </DetailItem>
                     <DetailItem label="OC">{service.oc}</DetailItem>
+                    <DetailItem label="ROM">{service.rom}</DetailItem>
                     <DetailItem label="OS FAM Entrega">
                       {service.osFamEntrega}
                     </DetailItem>
@@ -196,9 +252,40 @@ export default function ServiceDetailsPage({
                       {service.osFamPanoramica}
                     </DetailItem>
                   </dl>
-                </DetailsCard>
+                </EditableSection>
 
-                <DetailsCard title="Site e detentora" icon={Location}>
+                <EditableSection
+                  service={service}
+                  title="Site e detentora"
+                  icon={Location}
+                  onUpdated={onServiceUpdated}
+                  fields={[
+                    {
+                      name: 'siteId',
+                      label: 'Site Id',
+                      placeholder: 'Ex.: SITE-SP-001',
+                      maxLength: 80,
+                    },
+                    {
+                      name: 'endId',
+                      label: 'End Id',
+                      placeholder: 'Ex.: END-SP-1001',
+                      maxLength: 80,
+                    },
+                    {
+                      name: 'idDetentora',
+                      label: 'ID Detentora',
+                      placeholder: 'Ex.: DET-001',
+                      maxLength: 80,
+                    },
+                    {
+                      name: 'detentora',
+                      label: 'Detentora',
+                      placeholder: 'Ex.: Nokia',
+                      maxLength: 120,
+                    },
+                  ]}
+                >
                   <dl className="details-list">
                     <DetailItem label="Site Id">
                       {service.siteId}
@@ -213,9 +300,32 @@ export default function ServiceDetailsPage({
                       {service.detentora}
                     </DetailItem>
                   </dl>
-                </DetailsCard>
+                </EditableSection>
 
-                <DetailsCard title="Localização" icon={Map}>
+                <EditableSection
+                  service={service}
+                  title="Localização"
+                  icon={Map}
+                  onUpdated={onServiceUpdated}
+                  fields={[
+                    {
+                      name: 'latitude',
+                      label: 'Latitude',
+                      placeholder: `Ex.: -23.5505 ou 23°33'01.8"S`,
+                      maxLength: 40,
+                      helperText:
+                        'Aceita decimal ou graus. Entre -90 e 90.',
+                    },
+                    {
+                      name: 'longitude',
+                      label: 'Longitude',
+                      placeholder: `Ex.: -46.6333 ou 46°38'00.0"W`,
+                      maxLength: 40,
+                      helperText:
+                        'Aceita decimal ou graus. Entre -180 e 180.',
+                    },
+                  ]}
+                >
                   {hasCoordinates ? (
                     <>
                       <div className="details-map">
@@ -263,7 +373,12 @@ export default function ServiceDetailsPage({
                       informar a latitude e a longitude do site.
                     </p>
                   )}
-                </DetailsCard>
+                </EditableSection>
+
+                <AttachmentsSection
+                  service={service}
+                  onUpdated={onServiceUpdated}
+                />
 
                 <RejectionsSection
                   service={service}
@@ -284,9 +399,34 @@ export default function ServiceDetailsPage({
                   onUpdated={onServiceUpdated}
                 />
 
-                <DetailsCard
+                <EditableSection
+                  service={service}
                   title="Responsáveis"
                   icon={UserMultiple}
+                  onUpdated={onServiceUpdated}
+                  fields={[
+                    {
+                      name: 'responsavel',
+                      label: 'Responsável',
+                      placeholder: 'Selecione ou digite um responsável',
+                      maxLength: 120,
+                      options: config.responsaveis || [],
+                    },
+                    {
+                      name: 'responsavelTecnico',
+                      label: 'Responsável técnico',
+                      placeholder: 'Selecione ou digite um responsável',
+                      maxLength: 120,
+                      options: config.responsaveisTecnicos || [],
+                    },
+                    {
+                      name: 'responsavelAnalista',
+                      label: 'Responsável analista',
+                      placeholder: 'Selecione ou digite um responsável',
+                      maxLength: 120,
+                      options: config.responsaveisAnalistas || [],
+                    },
+                  ]}
                 >
                   <dl className="details-list details-list--single">
                     <DetailItem label="Responsável">
@@ -299,7 +439,7 @@ export default function ServiceDetailsPage({
                       {service.responsavelAnalista}
                     </DetailItem>
                   </dl>
-                </DetailsCard>
+                </EditableSection>
 
                 <DetailsCard title="Registro" icon={Roadmap}>
                   <dl className="details-list details-list--single">
