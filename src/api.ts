@@ -3,6 +3,8 @@ import type {
   AppConfig,
   CommentPayload,
   FilePayload,
+  ImportResult,
+  ImportRow,
   RejectionPayload,
   Service,
   ServicePayload,
@@ -87,6 +89,12 @@ export const api = {
     return isAppsScript
       ? callAppsScript<{ id: string }>('excluirServico', id)
       : mockApi.excluir(id);
+  },
+
+  importar(linhas: ImportRow[]): Promise<ImportResult> {
+    return isAppsScript
+      ? callAppsScript<ImportResult>('importarServicos', linhas)
+      : mockApi.importar(linhas);
   },
 
   anexar(

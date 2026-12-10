@@ -19,11 +19,15 @@ import type {
   AppConfig,
   Comment,
   FilePayload,
+  ImportChecklistItem,
+  ImportResult,
+  ImportRow,
   Rejection,
   Service,
   ServicePayload,
 } from './types';
 import {
+  getErrorMessage,
   parseCoordinateInput,
   parseIsoDate,
   readStorage,
@@ -409,6 +413,48 @@ function validarOcUnica(
   }
 }
 
+function aplicarChecklistImportadoMock(
+  servicoId: string,
+  itens?: ImportChecklistItem[]
+): void {
+  if (!Array.isArray(itens) || itens.length === 0) {
+    return;
+  }
+
+  const services = read();
+  const index = services.findIndex((service) => service.id === servicoId);
+
+  if (index === -1) {
+    return;
+  }
+
+  const config = readConfig();
+  const atuais = normalizeServiceChecklist(services[index].checklist, config);
+  const porId = new Map(
+    itens.map((item) => [String(item.id || '').trim().toUpperCase(), item])
+  );
+  const checklist = atuais.map((item) => {
+    const novo = porId.get(item.id.toUpperCase());
+
+    if (!novo) {
+      return item;
+    }
+
+    return {
+      ...item,
+      concluido: Boolean(novo.concluido),
+      concluidoEm: novo.concluido ? String(novo.concluidoEm || '') : '',
+    };
+  });
+
+  services[index] = {
+    ...services[index],
+    checklist,
+    atualizadoEm: new Date().toISOString(),
+  };
+  write(services);
+}
+
 function serviceIndex(services: Service[], id: string): number {
   const index = services.findIndex((service) => service.id === id);
 
@@ -565,6 +611,65 @@ export const mockApi = {
 
     write(next);
     return delay({ id });
+  },
+
+  async importar(linhas: ImportRow[]): Promise<ImportResult> {
+    if (!Array.isArray(linhas) || linhas.length === 0) {
+      throw new Error('Nenhuma linha para importar.');
+    }
+    if (linhas.length > 1000) {
+      throw new Error('Importe no máximo 1000 linhas por vez.');
+    }
+
+    const resultado: ImportResult = {
+      criados: 0,
+      atualizados: 0,
+      erros: [],
+    };
+    const porOc = new Map<string, string>();
+
+    read().forEach((service) => {
+      const chave = String(service.oc || '').trim().toUpperCase();
+
+      if (chave && !porOc.has(chave)) {
+        porOc.set(chave, service.id);
+      }
+    });
+
+    for (let index = 0; index < linhas.length; index += 1) {
+      const linha = linhas[index];
+
+      try {
+        const chave = String(linha.oc || '').trim().toUpperCase();
+        const alvoId = chave ? porOc.get(chave) : undefined;
+        const payload: ServicePayload = { ...linha };
+
+        delete (payload as Partial<ImportRow>).checklist;
+
+        let salvo: Service;
+
+        if (alvoId) {
+          salvo = await mockApi.atualizar(alvoId, payload);
+          resultado.atualizados += 1;
+        } else {
+          salvo = await mockApi.criar(payload);
+
+          if (chave) {
+            porOc.set(chave, salvo.id);
+          }
+          resultado.criados += 1;
+        }
+
+        aplicarChecklistImportadoMock(salvo.id, linha.checklist);
+      } catch (error) {
+        resultado.erros.push({
+          linha: index + 2,
+          mensagem: getErrorMessage(error, 'Falha ao importar a linha.'),
+        });
+      }
+    }
+
+    return delay(resultado);
   },
 
   async anexar(

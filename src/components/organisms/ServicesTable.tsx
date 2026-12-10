@@ -15,7 +15,7 @@ import {
   Button,
 } from '@carbon/react';
 import { OverflowMenuVertical } from '@carbon/icons-react';
-import type { Service } from '../../types';
+import type { ChecklistItemConfig, Service } from '../../types';
 import {
   ALL_STATUS_FILTER,
   filterServices,
@@ -29,6 +29,7 @@ import ServiceProgress from '../molecules/ServiceProgress';
 import ServiceResponsibles from '../molecules/ServiceResponsibles';
 import ServiceCard from '../molecules/ServiceCard';
 import ServiceFilters, { type CatalogView } from '../molecules/ServiceFilters';
+import KanbanBoard from './KanbanBoard';
 
 const VIEW_STORAGE_KEY = 'gestao-servicos:view';
 const PAGE_SIZES = [5, 10, 20, 50];
@@ -61,8 +62,10 @@ export interface ServicesTableProps {
   loading: boolean;
   onEdit: (service: Service) => void;
   onDelete: (service: Service) => void;
+  onUpdated: (service: Service) => void;
   onCreate: () => void;
   statusOptions?: string[];
+  checklist?: ChecklistItemConfig[];
 }
 
 /**
@@ -73,14 +76,18 @@ export default function ServicesTable({
   loading,
   onEdit,
   onDelete,
+  onUpdated,
   onCreate,
   statusOptions = [],
+  checklist = [],
 }: ServicesTableProps) {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState(ALL_STATUS_FILTER);
-  const [view, setView] = useState<CatalogView>(() =>
-    readStorage(VIEW_STORAGE_KEY) === 'cards' ? 'cards' : 'table'
-  );
+  const [view, setView] = useState<CatalogView>(() => {
+    const stored = readStorage(VIEW_STORAGE_KEY);
+
+    return stored === 'cards' || stored === 'kanban' ? stored : 'table';
+  });
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
 
@@ -345,6 +352,18 @@ export default function ServicesTable({
             );
           }}
         </DataTable>
+      ) : view === 'kanban' ? (
+        filtered.length === 0 ? (
+          <div className="service-card-grid__empty">{emptyState}</div>
+        ) : (
+          <KanbanBoard
+            services={filtered}
+            checklist={checklist}
+            onUpdated={onUpdated}
+            onEdit={onEdit}
+            onDelete={onDelete}
+          />
+        )
       ) : (
         <div className="service-card-grid">
           {paginatedServices.map((service) => (
@@ -362,7 +381,7 @@ export default function ServicesTable({
         </div>
       )}
 
-      {filtered.length > 0 && (
+      {view !== 'kanban' && filtered.length > 0 && (
         <Pagination
           className="services-pagination"
           page={page}

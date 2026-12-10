@@ -1,7 +1,9 @@
+import { useState } from 'react';
 import { Button, Column, Grid, InlineNotification, PageHeader } from '@carbon/react';
-import { Add } from '@carbon/icons-react';
+import { Add, Upload } from '@carbon/icons-react';
 import type { AppConfig, Feedback, Service } from '../types';
 import FeedbackNotice from '../components/atoms/FeedbackNotice';
+import BulkImportModal from '../components/organisms/BulkImportModal';
 import ServicesTable from '../components/organisms/ServicesTable';
 
 export interface ServicesPageProps {
@@ -17,6 +19,7 @@ export interface ServicesPageProps {
   onCreate: () => void;
   onEdit: (service: Service) => void;
   onDelete: (service: Service) => void;
+  onUpdated: (service: Service) => void;
 }
 
 /**
@@ -35,20 +38,28 @@ export default function ServicesPage({
   onCreate,
   onEdit,
   onDelete,
+  onUpdated,
 }: ServicesPageProps) {
+  const [importOpen, setImportOpen] = useState(false);
+
   return (
     <>
       <PageHeader>
         <PageHeader.Content
           title="Serviços"
           pageActions={
-            <Button
-              className="page-header-action"
-              renderIcon={Add}
-              onClick={onCreate}
-            >
-              Novo serviço
-            </Button>
+            <div className="page-header-actions">
+              <Button
+                kind="secondary"
+                renderIcon={Upload}
+                onClick={() => setImportOpen(true)}
+              >
+                Importar planilha
+              </Button>
+              <Button renderIcon={Add} onClick={onCreate}>
+                Novo serviço
+              </Button>
+            </div>
           }
         >
           <PageHeader.ContentText subtitle="Cadastre, consulte e mantenha o catálogo de serviços da organização." />
@@ -101,12 +112,21 @@ export default function ServicesPage({
               loading={loading}
               onEdit={onEdit}
               onDelete={onDelete}
+              onUpdated={onUpdated}
               onCreate={onCreate}
               statusOptions={config.status}
+              checklist={config.checklist}
             />
           )}
         </Column>
       </Grid>
+
+      <BulkImportModal
+        open={importOpen}
+        checklist={config.checklist}
+        onClose={() => setImportOpen(false)}
+        onImported={onRefresh}
+      />
     </>
   );
 }

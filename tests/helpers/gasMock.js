@@ -520,6 +520,7 @@ function createGas({ withTests = false } = {}) {
         criarServico,
         atualizarServico,
         excluirServico,
+        importarServicos,
         anexarArquivo,
         removerAnexo,
         atualizarChecklist,

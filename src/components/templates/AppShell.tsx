@@ -8,6 +8,7 @@ import {
   HeaderName,
   HeaderNavigation,
   SkipToContent,
+  Theme,
 } from '@carbon/react';
 import { ArrowLeft, Renew, Settings } from '@carbon/icons-react';
 import type { RouteView } from '../../types';
@@ -32,54 +33,56 @@ export default function AppShell({
 }: AppShellProps) {
   return (
     <>
-      <Header aria-label="Gestão de Serviços">
-        <SkipToContent />
-        <HeaderName href="#/servicos" prefix="">
-          Gestão de Serviços
-        </HeaderName>
-        <HeaderNavigation aria-label="Navegação principal">
-          <HeaderMenuItem
-            href="#/servicos"
-            isActive={view === 'services' || view === 'details'}
-            isCurrentPage={view === 'services' || view === 'details'}
-          >
-            Serviços
-          </HeaderMenuItem>
-          <HeaderMenuItem
-            href="#/configuracoes"
-            isActive={view === 'config'}
-            isCurrentPage={view === 'config'}
-          >
-            Configurações
-          </HeaderMenuItem>
-        </HeaderNavigation>
-        <HeaderGlobalBar>
-          {view === 'services' ? (
-            <>
-              <HeaderGlobalAction
-                aria-label="Atualizar serviços"
-                onClick={loading ? undefined : onRefresh}
-                aria-disabled={loading}
-              >
-                <Renew />
-              </HeaderGlobalAction>
-              <HeaderGlobalAction
-                aria-label="Abrir configurações"
-                onClick={() => onNavigate('config')}
-              >
-                <Settings />
-              </HeaderGlobalAction>
-            </>
-          ) : (
-            <HeaderGlobalAction
-              aria-label="Voltar para serviços"
-              onClick={() => onNavigate('services')}
+      <Theme theme="g100">
+        <Header aria-label="Gestão de Serviços">
+          <SkipToContent />
+          <HeaderName href="#/servicos" prefix="">
+            Gestão de Serviços
+          </HeaderName>
+          <HeaderNavigation aria-label="Navegação principal">
+            <HeaderMenuItem
+              href="#/servicos"
+              isActive={view === 'services' || view === 'details'}
+              isCurrentPage={view === 'services' || view === 'details'}
             >
-              <ArrowLeft />
-            </HeaderGlobalAction>
-          )}
-        </HeaderGlobalBar>
-      </Header>
+              Serviços
+            </HeaderMenuItem>
+            <HeaderMenuItem
+              href="#/configuracoes"
+              isActive={view === 'config'}
+              isCurrentPage={view === 'config'}
+            >
+              Configurações
+            </HeaderMenuItem>
+          </HeaderNavigation>
+          <HeaderGlobalBar>
+            {view === 'services' ? (
+              <>
+                <HeaderGlobalAction
+                  aria-label="Atualizar serviços"
+                  onClick={loading ? undefined : onRefresh}
+                  aria-disabled={loading}
+                >
+                  <Renew />
+                </HeaderGlobalAction>
+                <HeaderGlobalAction
+                  aria-label="Abrir configurações"
+                  onClick={() => onNavigate('config')}
+                >
+                  <Settings />
+                </HeaderGlobalAction>
+              </>
+            ) : (
+              <HeaderGlobalAction
+                aria-label="Voltar para serviços"
+                onClick={() => onNavigate('services')}
+              >
+                <ArrowLeft />
+              </HeaderGlobalAction>
+            )}
+          </HeaderGlobalBar>
+        </Header>
+      </Theme>
 
       <Content id="main-content" className="app-content">
         {children}

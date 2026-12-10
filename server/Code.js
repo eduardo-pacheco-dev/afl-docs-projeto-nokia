@@ -443,6 +443,143 @@ function excluirServico(id) {
 }
 
 /**
+ * Importa serviços em massa. Quando a OC informada já existe, atualiza o
+ * serviço correspondente; caso contrário, cria um novo. Linhas sem OC sempre
+ * criam um novo serviço.
+ *
+ * @param {Object[]} linhas Dados dos serviços, uma linha por objeto.
+ * @return {{ criados: number, atualizados: number, erros: Object[] }}
+ */
+function importarServicos(linhas) {
+  if (!Array.isArray(linhas) || linhas.length === 0) {
+    throw new Error('Nenhuma linha para importar.');
+  }
+  if (linhas.length > 1000) {
+    throw new Error('Importe no máximo 1000 linhas por vez.');
+  }
+
+  const resultado = { criados: 0, atualizados: 0, erros: [] };
+  const porOc = {};
+
+  readServices_(getSheet_()).forEach((servico) => {
+    const chave = normalizarChaveOc_(servico.oc);
+
+    if (chave && !porOc[chave]) {
+      porOc[chave] = servico.id;
+    }
+  });
+
+  linhas.forEach((linha, index) => {
+    const numeroLinha = index + 2;
+
+    try {
+      const original = linha && typeof linha === 'object' ? linha : {};
+      const payload = Object.assign({}, original);
+      const checklistImportado = normalizarChecklistImportado_(
+        payload.checklist
+      );
+      const chave = normalizarChaveOc_(payload.oc);
+      const alvoId = chave ? porOc[chave] : '';
+      let servicoId = alvoId;
+
+      delete payload.checklist;
+
+      if (alvoId) {
+        atualizarServico(alvoId, payload);
+        resultado.atualizados += 1;
+      } else {
+        const criado = criarServico(payload);
+
+        servicoId = criado.id;
+
+        if (chave) {
+          porOc[chave] = criado.id;
+        }
+        resultado.criados += 1;
+      }
+
+      aplicarChecklistImportado_(servicoId, checklistImportado);
+    } catch (error) {
+      resultado.erros.push({
+        linha: numeroLinha,
+        mensagem:
+          error && error.message ? String(error.message) : String(error),
+      });
+    }
+  });
+
+  return resultado;
+}
+
+/**
+ * Normaliza a OC para comparação (sem espaços nas pontas e maiúsculas).
+ *
+ * @param {*} value
+ * @return {string}
+ */
+function normalizarChaveOc_(value) {
+  return normalizeText_(value).toUpperCase();
+}
+
+/**
+ * Normaliza a lista de conclusões do checklist vinda de uma importação.
+ *
+ * @param {*} itens
+ * @return {Object[]}
+ */
+function normalizarChecklistImportado_(itens) {
+  if (!Array.isArray(itens) || itens.length === 0) {
+    return [];
+  }
+
+  return itens
+    .map((item) => {
+      const id = String((item && item.id) || '').trim().toUpperCase();
+      const concluido = Boolean(item && item.concluido);
+
+      return {
+        id,
+        concluido,
+        concluidoEm: concluido
+          ? normalizarConcluidoEm_(item.concluidoEm, '')
+          : '',
+      };
+    })
+    .filter((item) => item.id);
+}
+
+/**
+ * Aplica as conclusões importadas diretamente na aba Checklist. A importação
+ * representa dados já existentes, então não exige anexo nas tarefas que o
+ * exigiriam pela interface.
+ *
+ * @param {string} servicoId
+ * @param {Object[]} itens
+ */
+function aplicarChecklistImportado_(servicoId, itens) {
+  if (!itens || itens.length === 0) {
+    return;
+  }
+
+  appendChecklistRows_(servicoId, checklistPadrao_());
+
+  const sheet = getAuxSheet_(CHECKLIST_SHEET_NAME, CHECKLIST_HEADERS);
+  const tarefaColuna = CHECKLIST_HEADERS.indexOf('tarefa');
+  const servicoColuna = CHECKLIST_HEADERS.indexOf('servicoId');
+
+  itens.forEach((item) => {
+    updateAuxRowWhere_(
+      sheet,
+      CHECKLIST_HEADERS,
+      (row) =>
+        String(row[servicoColuna] || '').trim() === servicoId &&
+        String(row[tarefaColuna] || '').trim().toUpperCase() === item.id,
+      { concluido: item.concluido, concluidoEm: item.concluidoEm }
+    );
+  });
+}
+
+/**
  * Anexa um arquivo a um serviço, salvando-o no Google Drive.
  *
  * @param {string} servicoId ID do serviço.

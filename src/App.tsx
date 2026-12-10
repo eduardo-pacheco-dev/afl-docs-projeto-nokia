@@ -318,6 +318,7 @@ export default function App() {
             onCreate={openCreate}
             onEdit={openEdit}
             onDelete={openDelete}
+            onUpdated={handleServiceUpdated}
           />
         ) : view === 'details' ? (
           <ServiceDetailsPage

@@ -4,7 +4,9 @@ CRUD de serviços feito com **React + TypeScript + Vite**, publicado como **web 
 
 ## Recursos
 
-- Listagem com ordenação por coluna, busca, filtro por status, paginação, **progresso do checklist** na tabela e visualizações em **tabela** ou **cartões**.
+- Listagem com ordenação por coluna, busca, filtro por status, paginação, **progresso do checklist** na tabela e visualizações em **tabela**, **cartões** ou **Kanban**.
+- **Kanban por etapa do checklist**: cada coluna é uma tarefa do checklist e o serviço aparece na coluna da primeira tarefa pendente; quem concluiu tudo vai para a coluna **Concluído**.
+- **Importação em massa por planilha** (Excel/CSV): cria serviços novos e **atualiza pelo OC** quando ele já existe.
 - Criação e edição em modal com três etapas: **Informações gerais**, **Responsáveis e site** e **Identificadores**.
 - Página de **Configurações** para gerenciar categorias, status, criticidades, projetos, responsáveis, responsáveis técnicos, responsáveis analistas e as tarefas do checklist, com arrastar e soltar, edição inline e SLA por tarefa.
 - Página de **detalhes do serviço** com todas as informações, responsáveis, site, identificadores, datas e ações de editar/excluir.
@@ -133,6 +135,7 @@ O escopo `drive` (e não `drive.file`) é necessário porque `DriveApp.getFolder
 | `criarServico(payload)` | Valida, cria o registro e retorna o serviço com `id` e datas. |
 | `atualizarServico(id, payload)` | Valida e atualiza o registro, preservando `criadoEm`. |
 | `excluirServico(id)` | Remove o registro. |
+| `importarServicos(linhas)` | Importa em massa: cria serviços novos e atualiza os que têm a mesma **OC**. Retorna criados, atualizados e erros por linha. |
 | `doGet()` | Serve `server/Index.html` como web app. |
 
 ### Modelo de dados
@@ -273,6 +276,18 @@ A seção **Anexos** da página de detalhes permite enviar arquivos para sete ti
 - Arquivos próximos do limite podem esbarrar no limite de payload do `google.script.run` (50 MB já considerando a codificação base64).
 - Remover um anexo envia o arquivo para a lixeira do Drive e atualiza a planilha.
 - O escopo `https://www.googleapis.com/auth/drive` está declarado no `server/appsscript.json`. Na primeira execução após a atualização, o Apps Script solicita autorização do Drive. Se o upload retornar erro de permissão, faça o push, abra o editor do Apps Script, execute qualquer função e aceite a autorização do Drive; em seguida crie uma nova versão/implantação.
+
+### Importação em massa
+
+O botão **Importar planilha** na página de serviços abre um modal para enviar um arquivo **Excel (`.xlsx`/`.xls`) ou CSV**:
+
+- A primeira linha deve conter os cabeçalhos. O modal oferece **Baixar modelo**: uma planilha com o cabeçalho formatado (azul = opcional, verde = OC, amarelo = obrigatório, roxo = tarefas do checklist), larguras ajustadas, filtro e uma aba **Instruções** com a regra de atualização pela OC e o preenchimento do checklist.
+- Os cabeçalhos são reconhecidos pelo nome do campo ou por rótulos em português, sem diferenciar acentos, maiúsculas ou espaços (ex.: `AFL Code`, `aflCode`, `OC`, `Data Planejada de Início`).
+- Regra de **upsert pela OC**: se a OC da linha já existe em algum serviço, os dados desse serviço são **atualizados**; caso contrário, um novo serviço é criado. Linhas **sem OC** sempre criam um serviço novo.
+- **Checklist**: colunas com o nome de uma tarefa (ex.: `MOS`, `Instalação`, `RFA`) atualizam a conclusão daquela tarefa. Aceitam `Sim`/`Não` ou uma data (`10/12/2026` ou `2026-12-10`); célula em branco marca a tarefa como pendente. O modelo baixado já inclui as tarefas configuradas.
+- A OC é comparada sem espaços nas pontas e sem diferenciar maiúsculas/minúsculas. Duas linhas com a mesma OC no mesmo arquivo resultam em criação seguida de atualização.
+- Cada linha é validada como no cadastro; linhas inválidas são reportadas com o número da linha e a mensagem, sem interromper as demais.
+- Limite de **1000 linhas** por importação.
 
 ### Implantação atual (v1.21.0)
 

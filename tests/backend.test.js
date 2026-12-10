@@ -348,6 +348,70 @@ test('persiste a data planejada de início e rejeita data inválida', () => {
   );
 });
 
+test('importa serviços e atualiza pela OC existente', () => {
+  const gas = createGas();
+  const resultado = gas.api.importarServicos([
+    {
+      ...VALID_PAYLOAD,
+      nome: 'Importado A',
+      oc: 'OC-IMP-1',
+      checklist: [
+        {
+          id: 'MOS',
+          concluido: true,
+          concluidoEm: '2026-12-01T12:00:00.000Z',
+        },
+      ],
+    },
+    { ...VALID_PAYLOAD, nome: 'Importado B', oc: 'OC-IMP-2' },
+    { ...VALID_PAYLOAD, nome: 'Importado A v2', oc: ' oc-imp-1 ' },
+    { ...VALID_PAYLOAD, nome: 'Sem OC', oc: '' },
+    {
+      ...VALID_PAYLOAD,
+      nome: 'Inválido',
+      oc: 'OC-IMP-3',
+      categoria: 'Inexistente',
+    },
+  ]);
+
+  assert.equal(resultado.criados, 3);
+  assert.equal(resultado.atualizados, 1);
+  assert.equal(resultado.erros.length, 1);
+  assert.equal(resultado.erros[0].linha, 6);
+
+  const servicos = gas.api.listarServicos();
+  const comOc = servicos.filter(
+    (servico) => servico.oc.toUpperCase() === 'OC-IMP-1'
+  );
+
+  assert.equal(comOc.length, 1);
+  assert.equal(comOc[0].nome, 'Importado A v2');
+  assert.equal(
+    servicos.some((servico) => servico.nome === 'Sem OC'),
+    true
+  );
+
+  const detalhe = gas.api.obterServico(comOc[0].id);
+  assert.equal(detalhe.checklist[0].concluido, true);
+  assert.equal(detalhe.checklist[0].concluidoEm, '2026-12-01T12:00:00.000Z');
+
+  const segunda = gas.api.importarServicos([
+    {
+      ...VALID_PAYLOAD,
+      nome: 'Importado A v3',
+      oc: 'OC-IMP-1',
+      checklist: [{ id: 'MOS', concluido: false }],
+    },
+  ]);
+
+  assert.equal(segunda.atualizados, 1);
+
+  const final = gas.api.obterServico(comOc[0].id);
+  assert.equal(final.nome, 'Importado A v3');
+  assert.equal(final.checklist[0].concluido, false);
+  assert.equal(final.checklist[0].concluidoEm, '');
+});
+
 test('persiste os responsáveis técnico e analista', () => {
   const gas = createGas();
 

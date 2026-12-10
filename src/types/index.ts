@@ -145,6 +145,27 @@ export interface CommentPayload {
   texto: string;
 }
 
+export interface ImportChecklistItem {
+  id: string;
+  concluido: boolean;
+  concluidoEm: string;
+}
+
+export interface ImportRow extends ServicePayload {
+  checklist?: ImportChecklistItem[];
+}
+
+export interface ImportError {
+  linha: number;
+  mensagem: string;
+}
+
+export interface ImportResult {
+  criados: number;
+  atualizados: number;
+  erros: ImportError[];
+}
+
 export type RouteView = 'services' | 'details' | 'config';
 
 export interface AppRoute {

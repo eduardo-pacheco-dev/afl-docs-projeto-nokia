@@ -5,9 +5,21 @@ import {
   Select,
   SelectItem,
 } from '@carbon/react';
-import { Grid as GridIcon, Table as TableIcon } from '@carbon/icons-react';
+import {
+  Grid as GridIcon,
+  Table as TableIcon,
+  TaskView as KanbanIcon,
+} from '@carbon/icons-react';
 
-export type CatalogView = 'table' | 'cards';
+export type CatalogView = 'table' | 'cards' | 'kanban';
+
+const VIEW_INDEX: Record<CatalogView, number> = {
+  table: 0,
+  cards: 1,
+  kanban: 2,
+};
+
+const INDEX_VIEW: CatalogView[] = ['table', 'cards', 'kanban'];
 
 export interface ServiceFiltersProps {
   search: string;
@@ -62,8 +74,10 @@ export default function ServiceFilters({
 
       <ContentSwitcher
         className="view-switcher"
-        selectedIndex={view === 'table' ? 0 : 1}
-        onChange={({ index }) => onViewChange(index === 0 ? 'table' : 'cards')}
+        selectedIndex={VIEW_INDEX[view]}
+        onChange={({ index }) =>
+          onViewChange(INDEX_VIEW[index ?? 0] || 'table')
+        }
         size="md"
       >
         <IconSwitch name="table" text="Visualização em tabela">
@@ -71,6 +85,9 @@ export default function ServiceFilters({
         </IconSwitch>
         <IconSwitch name="cards" text="Visualização em cartões">
           <GridIcon />
+        </IconSwitch>
+        <IconSwitch name="kanban" text="Visualização em Kanban">
+          <KanbanIcon />
         </IconSwitch>
       </ContentSwitcher>
     </div>

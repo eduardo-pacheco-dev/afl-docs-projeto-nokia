@@ -182,7 +182,7 @@ export function defaultChecklist(config: AppConfig): ChecklistItem[] {
  */
 export function normalizeServiceChecklist(
   value: unknown,
-  config: AppConfig
+  config: Pick<AppConfig, 'checklist'>
 ): ChecklistItem[] {
   const existing = Array.isArray(value) ? value : [];
 
