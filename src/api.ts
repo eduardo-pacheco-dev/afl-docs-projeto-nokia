@@ -61,6 +61,12 @@ export const api = {
       : mockApi.obter(id);
   },
 
+  exportar(): Promise<Service[]> {
+    return isAppsScript
+      ? callAppsScript<Service[]>('exportarServicos')
+      : mockApi.exportar();
+  },
+
   obterConfiguracoes(): Promise<AppConfig> {
     return isAppsScript
       ? callAppsScript<AppConfig>('obterConfiguracoes')

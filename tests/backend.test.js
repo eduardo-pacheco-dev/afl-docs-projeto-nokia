@@ -1563,6 +1563,30 @@ test('lê comentários antigos sem e-mail do autor', () => {
   );
 });
 
+test('exporta serviços com checklist e anexos', () => {
+  const gas = createGas();
+  const criado = gas.api.criarServico(VALID_PAYLOAD);
+
+  gas.api.anexarArquivo(criado.id, 'TSSR', {
+    nome: 'relatorio.pdf',
+    mimeType: 'application/pdf',
+    base64: Buffer.from('x').toString('base64'),
+  });
+  gas.api.atualizarChecklist(
+    criado.id,
+    'MOS',
+    true,
+    '2026-12-01T12:00:00.000Z'
+  );
+
+  const exportados = gas.api.exportarServicos();
+
+  assert.equal(exportados.length, 1);
+  assert.equal(exportados[0].checklist[0].concluido, true);
+  assert.equal(exportados[0].anexos.length, 1);
+  assert.equal(exportados[0].anexos[0].nome, 'relatorio.pdf');
+});
+
 test('a listagem retorna o resumo e os detalhes ficam sob demanda', () => {
   const gas = createGas();
   const criado = gas.api.criarServico(VALID_PAYLOAD);

@@ -1,9 +1,13 @@
 import { read, utils, writeFile } from 'xlsx-js-style';
+import { ATTACHMENT_TYPES } from '../constants';
 import {
   FIXED_TEMPLATE_HEADERS,
   getTemplateHeaders,
+  serviceToExportRow,
 } from '../domain/import';
-import type { ChecklistItemConfig } from '../types';
+import type { ChecklistItemConfig, Service } from '../types';
+import { todayIso } from './date';
+import { formatDate, formatFileSize } from './format';
 
 export interface SpreadsheetData {
   header: unknown[];
@@ -23,21 +27,28 @@ const COLORS = {
   key: '24A148',
   optional: '0F62FE',
   checklist: '8A3FFC',
+  attachment: '007D79',
   white: 'FFFFFF',
   dark: '161616',
   border: '8D8D8D',
 };
 
-function headerStyle(header: string, isChecklistTask: boolean) {
+function headerStyle(
+  header: string,
+  kind?: 'checklist' | 'attachment'
+) {
   const required = REQUIRED_HEADERS.has(header);
   const key = header === 'OC';
-  const fill = isChecklistTask
-    ? COLORS.checklist
-    : required
-      ? COLORS.required
-      : key
-        ? COLORS.key
-        : COLORS.optional;
+  const fill =
+    kind === 'checklist'
+      ? COLORS.checklist
+      : kind === 'attachment'
+        ? COLORS.attachment
+        : required
+          ? COLORS.required
+          : key
+            ? COLORS.key
+            : COLORS.optional;
   const border = { style: 'thin', color: { rgb: COLORS.border } };
 
   return {
@@ -81,15 +92,21 @@ export async function readSpreadsheet(file: File): Promise<SpreadsheetData> {
   return { header, rows };
 }
 
-function buildServicesSheet(headers: string[]) {
+function buildServicesSheet(headers: string[], checklistCount = 0) {
   const sheet = utils.aoa_to_sheet([headers]);
+  const fixedCount = FIXED_TEMPLATE_HEADERS.length;
 
   headers.forEach((header, column) => {
     const cell = sheet[utils.encode_cell({ r: 0, c: column })];
-    const isChecklistTask = column >= FIXED_TEMPLATE_HEADERS.length;
+    const kind =
+      column < fixedCount
+        ? undefined
+        : column < fixedCount + checklistCount
+          ? 'checklist'
+          : 'attachment';
 
     if (cell) {
-      cell.s = headerStyle(header, isChecklistTask);
+      cell.s = headerStyle(header, kind);
     }
   });
 
@@ -166,6 +183,112 @@ function buildInstructionsSheet() {
   return sheet;
 }
 
+const ATTACHMENT_HEADERS = [
+  'Serviço',
+  'OC',
+  'Tipo',
+  'Arquivo',
+  'Link',
+  'Tamanho',
+  'Data',
+];
+
+function buildAttachmentsSheet(services: Service[]) {
+  const rows: string[][] = [];
+
+  services.forEach((service) => {
+    (service.anexos || []).forEach((anexo) => {
+      rows.push([
+        service.nome || '',
+        service.oc || '',
+        anexo.tipo || '',
+        anexo.nome || '',
+        anexo.url || '',
+        formatFileSize(anexo.tamanho),
+        formatDate(anexo.criadoEm),
+      ]);
+    });
+  });
+
+  if (rows.length === 0) {
+    return null;
+  }
+
+  const sheet = utils.aoa_to_sheet([ATTACHMENT_HEADERS, ...rows]);
+
+  ATTACHMENT_HEADERS.forEach((_header, column) => {
+    const cell = sheet[utils.encode_cell({ r: 0, c: column })];
+
+    if (cell) {
+      cell.s = headerStyle(_header);
+    }
+  });
+
+  sheet['!cols'] = [
+    { wch: 32 },
+    { wch: 16 },
+    { wch: 14 },
+    { wch: 34 },
+    { wch: 50 },
+    { wch: 12 },
+    { wch: 12 },
+  ];
+  sheet['!rows'] = [{ hpt: 26 }];
+  sheet['!autofilter'] = { ref: `A1:G${rows.length + 1}` };
+
+  return sheet;
+}
+
+/**
+ * Exporta os serviços para uma planilha Excel no mesmo formato do modelo de
+ * importação, permitindo reimportar o arquivo. Inclui as colunas do checklist
+ * e uma aba com os anexos de cada serviço.
+ */
+export function exportServices(
+  services: Service[],
+  checklist: ChecklistItemConfig[] = []
+): void {
+  const attachmentHeaders = ATTACHMENT_TYPES.map((tipo) => tipo.label);
+  const headers = [
+    ...getTemplateHeaders(checklist),
+    ...attachmentHeaders,
+  ];
+  const sheet = buildServicesSheet(headers, checklist.length);
+  const rows = services.map((service) => {
+    const base = serviceToExportRow(service, checklist);
+    const anexos = ATTACHMENT_TYPES.map((tipo) =>
+      (service.anexos || [])
+        .filter((anexo) => anexo.tipo === tipo.id)
+        .map((anexo) => anexo.nome)
+        .join('; ')
+    );
+
+    return [...base, ...anexos];
+  });
+
+  if (rows.length > 0) {
+    utils.sheet_add_aoa(sheet, rows, { origin: -1 });
+  }
+
+  const workbook = utils.book_new();
+
+  workbook.Props = {
+    Title: 'Serviços',
+    Subject: 'Catálogo de serviços',
+    Author: 'Gestão de Serviços',
+  };
+
+  utils.book_append_sheet(workbook, sheet, 'Serviços');
+
+  const anexos = buildAttachmentsSheet(services);
+
+  if (anexos) {
+    utils.book_append_sheet(workbook, anexos, 'Anexos');
+  }
+
+  writeFile(workbook, `servicos-${todayIso()}.xlsx`);
+}
+
 /**
  * Gera e baixa o modelo de planilha com as colunas aceitas na importação,
  * cabeçalho formatado e uma aba de instruções.
@@ -183,7 +306,7 @@ export function downloadImportTemplate(
 
   utils.book_append_sheet(
     workbook,
-    buildServicesSheet(getTemplateHeaders(checklist)),
+    buildServicesSheet(getTemplateHeaders(checklist), checklist.length),
     'Serviços'
   );
   utils.book_append_sheet(

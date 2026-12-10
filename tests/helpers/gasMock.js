@@ -514,6 +514,7 @@ function createGas({ withTests = false } = {}) {
     `
       globalThis.__api = {
         listarServicos,
+        exportarServicos,
         obterServico,
         obterConfiguracoes,
         salvarConfiguracoes,

@@ -1,10 +1,13 @@
 import { useState } from 'react';
 import { Button, Column, Grid, InlineNotification, PageHeader } from '@carbon/react';
-import { Add, Upload } from '@carbon/icons-react';
+import { Add, Download, Upload } from '@carbon/icons-react';
+import { api } from '../api';
 import type { AppConfig, Feedback, Service } from '../types';
 import FeedbackNotice from '../components/atoms/FeedbackNotice';
 import BulkImportModal from '../components/organisms/BulkImportModal';
 import ServicesTable from '../components/organisms/ServicesTable';
+import { getErrorMessage } from '../utils';
+import { exportServices } from '../utils/excel';
 
 export interface ServicesPageProps {
   services: Service[];
@@ -41,6 +44,29 @@ export default function ServicesPage({
   onUpdated,
 }: ServicesPageProps) {
   const [importOpen, setImportOpen] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState('');
+
+  const handleExport = async () => {
+    if (exporting) {
+      return;
+    }
+
+    setExporting(true);
+    setExportError('');
+
+    try {
+      const completos = await api.exportar();
+
+      exportServices(completos, config.checklist);
+    } catch (error) {
+      setExportError(
+        getErrorMessage(error, 'Não foi possível exportar os dados.')
+      );
+    } finally {
+      setExporting(false);
+    }
+  };
 
   return (
     <>
@@ -49,6 +75,16 @@ export default function ServicesPage({
           title="Serviços"
           pageActions={
             <div className="page-header-actions">
+              <Button
+                kind="ghost"
+                renderIcon={Download}
+                disabled={services.length === 0 || exporting}
+                onClick={() => {
+                  void handleExport();
+                }}
+              >
+                {exporting ? 'Exportando…' : 'Exportar Excel'}
+              </Button>
               <Button
                 kind="secondary"
                 renderIcon={Upload}
@@ -103,6 +139,18 @@ export default function ServicesPage({
               >
                 Tentar novamente
               </Button>
+            </div>
+          )}
+
+          {exportError && (
+            <div className="app-notice">
+              <InlineNotification
+                kind="error"
+                lowContrast
+                title="Não foi possível exportar"
+                subtitle={exportError}
+                onCloseButtonClick={() => setExportError('')}
+              />
             </div>
           )}
 

@@ -7,6 +7,7 @@ CRUD de serviços feito com **React + TypeScript + Vite**, publicado como **web 
 - Listagem com ordenação por coluna, busca, filtro por status, paginação, **progresso do checklist** na tabela e visualizações em **tabela**, **cartões** ou **Kanban**.
 - **Kanban por etapa do checklist**: cada coluna é uma tarefa do checklist e o serviço aparece na coluna da primeira tarefa pendente; quem concluiu tudo vai para a coluna **Concluído**.
 - **Importação em massa por planilha** (Excel/CSV): cria serviços novos e **atualiza pelo OC** quando ele já existe.
+- **Exportação em Excel**: baixa todos os serviços no mesmo formato do modelo de importação, com as colunas do checklist, permitindo reimportar o arquivo.
 - Criação e edição em modal com três etapas: **Informações gerais**, **Responsáveis e site** e **Identificadores**.
 - Página de **Configurações** para gerenciar categorias, status, criticidades, projetos, responsáveis, responsáveis técnicos, responsáveis analistas e as tarefas do checklist, com arrastar e soltar, edição inline e SLA por tarefa.
 - Página de **detalhes do serviço** com todas as informações, responsáveis, site, identificadores, datas e ações de editar/excluir.
@@ -288,6 +289,8 @@ O botão **Importar planilha** na página de serviços abre um modal para enviar
 - A OC é comparada sem espaços nas pontas e sem diferenciar maiúsculas/minúsculas. Duas linhas com a mesma OC no mesmo arquivo resultam em criação seguida de atualização.
 - Cada linha é validada como no cadastro; linhas inválidas são reportadas com o número da linha e a mensagem, sem interromper as demais.
 - Limite de **1000 linhas** por importação.
+
+O botão **Exportar Excel** baixa `servicos-AAAA-MM-DD.xlsx` no **mesmo formato** do modelo (cabeçalho formatado + colunas do checklist), então o arquivo exportado pode ser editado e reimportado sem conversão. Tarefas concluídas saem como `Sim` ou com a data (`dd/mm/aaaa`); pendentes saem como `Não`. Os **anexos** aparecem de duas formas: uma coluna por tipo de anexo (TSSR, DOC-D, DWG, Nota Fiscal e FAMs) na aba **Serviços**, com os nomes dos arquivos; e uma aba **Anexos** com o detalhe completo (serviço, OC, tipo, arquivo, link, tamanho e data).
 
 ### Implantação atual (v1.21.0)
 

@@ -1,57 +1,89 @@
 import { EMPTY_SERVICE } from '../constants';
 import type {
+  ChecklistItem,
   ChecklistItemConfig,
   ImportRow,
+  Service,
   ServicePayload,
 } from '../types';
+import { formatDate } from '../utils/format';
 import { dateOnlyToIso } from '../utils/date';
+import { normalizeServiceChecklist } from './checklist';
 
 interface ImportField {
   field: keyof ServicePayload;
+  label: string;
   aliases: string[];
 }
 
 const IMPORT_FIELDS: ImportField[] = [
-  { field: 'nome', aliases: ['nome', 'nome do servico', 'servico'] },
-  { field: 'descricao', aliases: ['descricao', 'descrição'] },
-  { field: 'categoria', aliases: ['categoria'] },
-  { field: 'responsavel', aliases: ['responsavel', 'responsável'] },
-  { field: 'status', aliases: ['status'] },
-  { field: 'criticidade', aliases: ['criticidade'] },
-  { field: 'aflCode', aliases: ['afl code', 'afl', 'aflcode'] },
-  { field: 'oc', aliases: ['oc', 'ordem complexa'] },
-  { field: 'rom', aliases: ['rom'] },
+  {
+    field: 'nome',
+    label: 'Nome',
+    aliases: ['nome', 'nome do servico', 'servico'],
+  },
+  {
+    field: 'descricao',
+    label: 'Descrição',
+    aliases: ['descricao', 'descrição'],
+  },
+  { field: 'categoria', label: 'Categoria', aliases: ['categoria'] },
+  {
+    field: 'responsavel',
+    label: 'Responsável',
+    aliases: ['responsavel', 'responsável'],
+  },
+  { field: 'status', label: 'Status', aliases: ['status'] },
+  { field: 'criticidade', label: 'Criticidade', aliases: ['criticidade'] },
+  {
+    field: 'aflCode',
+    label: 'AFL Code',
+    aliases: ['afl code', 'afl', 'aflcode'],
+  },
+  { field: 'oc', label: 'OC', aliases: ['oc', 'ordem complexa'] },
+  { field: 'rom', label: 'ROM', aliases: ['rom'] },
   {
     field: 'osFamEntrega',
+    label: 'OS FAM Entrega',
     aliases: ['os fam entrega', 'fam entrega', 'osfamentrega'],
   },
   {
     field: 'osFamInstalacao',
+    label: 'OS FAM Instalação',
     aliases: ['os fam instalacao', 'fam instalacao', 'osfaminstalacao'],
   },
   {
     field: 'osFamPanoramica',
+    label: 'OS FAM Panorâmica',
     aliases: ['os fam panoramica', 'fam panoramica', 'osfampanoramica'],
   },
   {
     field: 'responsavelTecnico',
+    label: 'Responsável Técnico',
     aliases: ['responsavel tecnico'],
   },
   {
     field: 'responsavelAnalista',
+    label: 'Responsável Analista',
     aliases: ['responsavel analista', 'responsavelanalista'],
   },
-  { field: 'siteId', aliases: ['site id', 'siteid'] },
-  { field: 'endId', aliases: ['end id', 'endid'] },
-  { field: 'idDetentora', aliases: ['id detentora', 'iddetentora'] },
-  { field: 'detentora', aliases: ['detentora'] },
-  { field: 'projeto', aliases: ['projeto'] },
+  { field: 'siteId', label: 'Site Id', aliases: ['site id', 'siteid'] },
+  { field: 'endId', label: 'End Id', aliases: ['end id', 'endid'] },
+  {
+    field: 'idDetentora',
+    label: 'ID Detentora',
+    aliases: ['id detentora', 'iddetentora'],
+  },
+  { field: 'detentora', label: 'Detentora', aliases: ['detentora'] },
+  { field: 'projeto', label: 'Projeto', aliases: ['projeto'] },
   {
     field: 'timeAvaliacao',
+    label: 'Time de Avaliação',
     aliases: ['time de avaliacao', 'time avaliacao', 'timeavaliacao'],
   },
   {
     field: 'dataInicioPlanejada',
+    label: 'Data Planejada de Início',
     aliases: [
       'data planejada de inicio',
       'data planejada',
@@ -59,36 +91,17 @@ const IMPORT_FIELDS: ImportField[] = [
       'datainicioplanejada',
     ],
   },
-  { field: 'latitude', aliases: ['latitude'] },
-  { field: 'longitude', aliases: ['longitude'] },
+  { field: 'latitude', label: 'Latitude', aliases: ['latitude'] },
+  { field: 'longitude', label: 'Longitude', aliases: ['longitude'] },
 ];
 
-/** Colunas fixas do modelo de importação. */
-export const FIXED_TEMPLATE_HEADERS = [
-  'Nome',
-  'Descrição',
-  'Categoria',
-  'Responsável',
-  'Status',
-  'Criticidade',
-  'AFL Code',
-  'OC',
-  'ROM',
-  'OS FAM Entrega',
-  'OS FAM Instalação',
-  'OS FAM Panorâmica',
-  'Responsável Técnico',
-  'Responsável Analista',
-  'Site Id',
-  'End Id',
-  'ID Detentora',
-  'Detentora',
-  'Projeto',
-  'Time de Avaliação',
-  'Data Planejada de Início',
-  'Latitude',
-  'Longitude',
-];
+/** Colunas fixas do modelo de importação/exportação. */
+export const FIXED_TEMPLATE_HEADERS = IMPORT_FIELDS.map((item) => item.label);
+
+/** Campo de serviço correspondente a cada coluna fixa. */
+const TEMPLATE_FIELD_BY_HEADER = new Map<string, keyof ServicePayload>(
+  IMPORT_FIELDS.map((item) => [item.label, item.field])
+);
 
 /**
  * Cabeçalhos do modelo: colunas fixas + uma coluna por tarefa do checklist.
@@ -232,4 +245,38 @@ export function buildImportPreview(
   });
 
   return { rows, ignoradas, colunas: reconhecidas, tarefas };
+}
+
+function checklistCell(item?: ChecklistItem): string {
+  if (!item || !item.concluido) {
+    return 'Não';
+  }
+  if (!item.concluidoEm) {
+    return 'Sim';
+  }
+
+  const data = formatDate(item.concluidoEm);
+
+  return data === '—' ? 'Sim' : data;
+}
+
+/**
+ * Converte um serviço em uma linha do modelo de exportação, no mesmo formato
+ * aceito pela importação (inclusive as colunas do checklist).
+ */
+export function serviceToExportRow(
+  service: Service,
+  checklist: ChecklistItemConfig[] = []
+): string[] {
+  const fixos = FIXED_TEMPLATE_HEADERS.map((header) => {
+    const field = TEMPLATE_FIELD_BY_HEADER.get(header);
+    const value = field ? service[field] : '';
+    return value === null || value === undefined ? '' : String(value);
+  });
+  const itens = normalizeServiceChecklist(service.checklist, { checklist });
+  const tarefas = checklist.map((config) =>
+    checklistCell(itens.find((item) => item.id === config.id))
+  );
+
+  return [...fixos, ...tarefas];
 }

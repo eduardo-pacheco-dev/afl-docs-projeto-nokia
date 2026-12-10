@@ -175,6 +175,30 @@ function listarServicos() {
 }
 
 /**
+ * Retorna todos os serviços com checklist e anexos, usado na exportação em
+ * planilha. Não lê rejeições nem comentários, que não fazem parte do arquivo.
+ *
+ * @return {Object[]} Serviços ordenados por nome.
+ */
+function exportarServicos() {
+  const servicos = readServices_(getSheet_()).sort((a, b) =>
+    a.nome.localeCompare(b.nome, 'pt-BR')
+  );
+  const checklists = lerChecklistPorServico_();
+  const anexos = lerAnexosPorServico_();
+  const itens = checklistItensConfig_();
+
+  return servicos.map((servico) => ({
+    ...servico,
+    checklist: normalizarChecklistComItens_(
+      itens,
+      checklists[servico.id] || []
+    ),
+    anexos: anexos[servico.id] || [],
+  }));
+}
+
+/**
  * Retorna um serviço com todos os dados relacionados (anexos, checklist,
  * rejeições e comentários).
  *

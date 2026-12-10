@@ -553,6 +553,19 @@ export const mockApi = {
     });
   },
 
+  async exportar(): Promise<Service[]> {
+    const config = readConfig();
+
+    return delay(
+      read()
+        .map((service) => ({
+          ...service,
+          checklist: normalizeServiceChecklist(service.checklist, config),
+        }))
+        .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
+    );
+  },
+
   async criar(payload: ServicePayload): Promise<Service> {
     const services = read();
     const config = readConfig();
