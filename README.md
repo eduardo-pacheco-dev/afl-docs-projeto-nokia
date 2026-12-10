@@ -285,12 +285,13 @@ A seção **Anexos** da página de detalhes permite enviar arquivos para sete ti
 O botão **Importar planilha** na página de serviços abre um modal para enviar um arquivo **Excel (`.xlsx`/`.xls`) ou CSV**:
 
 - A primeira linha deve conter os cabeçalhos. O modal oferece **Baixar modelo**: uma planilha com o cabeçalho formatado (azul = opcional, verde = OC, amarelo = obrigatório, roxo = tarefas do checklist), larguras ajustadas, filtro e uma aba **Instruções** com a regra de atualização pela OC e o preenchimento do checklist.
-- Os cabeçalhos são reconhecidos pelo nome do campo ou por rótulos em português, sem diferenciar acentos, maiúsculas ou espaços (ex.: `AFL Code`, `aflCode`, `OC`, `Data Planejada de Início`).
+- Os cabeçalhos são reconhecidos pelo nome do campo ou por rótulos em português, sem diferenciar acentos, maiúsculas ou espaços (ex.: `AFL Code`, `aflCode`, `OC`, `Data de Planejamento`/`Data Planejada de Início`).
 - Regra de **upsert pela OC**: se a OC da linha já existe em algum serviço, os dados desse serviço são **atualizados**; caso contrário, um novo serviço é criado. Linhas **sem OC** sempre criam um serviço novo.
 - **Checklist**: colunas com o nome de uma tarefa (ex.: `MOS`, `Instalação`, `RFA`) atualizam a conclusão daquela tarefa. Aceitam `Sim`/`Não` ou uma data (`10/12/2026` ou `2026-12-10`); célula em branco marca a tarefa como pendente. O modelo baixado já inclui as tarefas configuradas.
 - A OC é comparada sem espaços nas pontas e sem diferenciar maiúsculas/minúsculas. Duas linhas com a mesma OC no mesmo arquivo resultam em criação seguida de atualização.
+- Datas (planejamento e checklist) são lidas como **valor de data** do Excel (qualquer formato de exibição) e também aceitam texto `dd/mm/aaaa`, `aaaa-mm-dd`, ano com 2 dígitos e a data serial do Excel.
 - Cada linha é validada como no cadastro; linhas inválidas são reportadas com o número da linha e a mensagem, sem interromper as demais.
-- Limite de **1000 linhas** por importação.
+- Limite de **1000 linhas** por importação. O envio é feito em lotes de 25 linhas, com **barra de progresso** mostrando quantas já foram processadas.
 
 O botão **Exportar Excel** baixa `servicos-AAAA-MM-DD.xlsx` no **mesmo formato** do modelo (cabeçalho formatado + colunas do checklist), então o arquivo exportado pode ser editado e reimportado sem conversão. Tarefas concluídas saem como `Sim` ou com a data (`dd/mm/aaaa`); pendentes saem como `Não`. Os **anexos** aparecem de duas formas: uma coluna por tipo de anexo (TSSR, DOC-D, DWG, Nota Fiscal e FAMs) na aba **Serviços**, com os nomes dos arquivos; e uma aba **Anexos** com o detalhe completo (serviço, OC, tipo, arquivo, link, tamanho e data).
 

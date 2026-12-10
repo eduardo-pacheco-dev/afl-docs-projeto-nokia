@@ -1244,11 +1244,25 @@ function normalizarDataPlanejada_(value) {
     return '';
   }
 
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(texto)) {
-    throw new Error('Informe uma data planejada de início válida.');
+  const iso = /^(\d{4})-(\d{2})-(\d{2})(?:[ T].*)?$/.exec(texto);
+  const br = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})(?:[ T].*)?$/.exec(texto);
+  let dataTexto = '';
+
+  if (iso) {
+    dataTexto = `${iso[1]}-${iso[2]}-${iso[3]}`;
+  } else if (br) {
+    const ano = Number(br[3]) < 100 ? 2000 + Number(br[3]) : Number(br[3]);
+
+    dataTexto = `${ano}-${br[2].padStart(2, '0')}-${br[1].padStart(2, '0')}`;
   }
 
-  const [ano, mes, dia] = texto.split('-').map(Number);
+  if (!dataTexto) {
+    throw new Error(
+      `Informe uma data planejada de início válida (recebido: "${texto}").`
+    );
+  }
+
+  const [ano, mes, dia] = dataTexto.split('-').map(Number);
   const data = new Date(Date.UTC(ano, mes - 1, dia));
 
   if (
@@ -1256,10 +1270,12 @@ function normalizarDataPlanejada_(value) {
     data.getUTCMonth() !== mes - 1 ||
     data.getUTCDate() !== dia
   ) {
-    throw new Error('Informe uma data planejada de início válida.');
+    throw new Error(
+      `Informe uma data planejada de início válida (recebido: "${texto}").`
+    );
   }
 
-  return texto;
+  return dataTexto;
 }
 
 /**

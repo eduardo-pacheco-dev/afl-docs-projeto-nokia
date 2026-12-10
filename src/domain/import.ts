@@ -83,10 +83,14 @@ const IMPORT_FIELDS: ImportField[] = [
   },
   {
     field: 'dataInicioPlanejada',
-    label: 'Data Planejada de Início',
+    label: 'Data de Planejamento',
     aliases: [
       'data planejada de inicio',
+      'data de planejamento',
+      'data planejamento',
+      'planejamento',
       'data planejada',
+      'data de inicio planejada',
       'data inicio',
       'datainicioplanejada',
     ],
@@ -133,15 +137,40 @@ IMPORT_FIELDS.forEach(({ field, aliases }) => {
 
 const FALSE_VALUES = new Set(['nao', 'n', 'false', '0', 'pendente']);
 
+function toCellText(value: unknown): string {
+  if (value instanceof Date) {
+    const year = value.getUTCFullYear();
+    const month = String(value.getUTCMonth() + 1).padStart(2, '0');
+    const day = String(value.getUTCDate()).padStart(2, '0');
+
+    return `${year}-${month}-${day}`;
+  }
+
+  return String(value ?? '').trim();
+}
+
 function parseImportDate(value: string): string {
   const texto = value.trim();
-  const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(texto);
-  const br = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(texto);
-  const data = iso
-    ? `${iso[1]}-${iso[2]}-${iso[3]}`
-    : br
-      ? `${br[3]}-${br[2].padStart(2, '0')}-${br[1].padStart(2, '0')}`
-      : '';
+  const iso = /^(\d{4})-(\d{2})-(\d{2})(?:[ T].*)?$/.exec(texto);
+  const br = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})(?:[ T].*)?$/.exec(texto);
+  let data = '';
+
+  if (iso) {
+    data = `${iso[1]}-${iso[2]}-${iso[3]}`;
+  } else if (br) {
+    const ano = Number(br[3]) < 100 ? 2000 + Number(br[3]) : Number(br[3]);
+
+    data = `${ano}-${br[2].padStart(2, '0')}-${br[1].padStart(2, '0')}`;
+  } else if (/^\d{5}$/.test(texto)) {
+    // Data serial do Excel (ex.: 46383) quando a célula não está formatada.
+    const dataUtc = new Date(
+      Math.round((Number(texto) - 25569) * 86400000)
+    );
+
+    data = `${dataUtc.getUTCFullYear()}-${String(
+      dataUtc.getUTCMonth() + 1
+    ).padStart(2, '0')}-${String(dataUtc.getUTCDate()).padStart(2, '0')}`;
+  }
 
   if (!data) {
     return '';
@@ -202,7 +231,12 @@ export function buildImportPreview(
         return;
       }
 
-      const value = String(row[index] ?? '').trim();
+      let value = toCellText(row[index]);
+
+      if (campo === 'dataInicioPlanejada' && value) {
+        // Aceita datas formatadas pelo Excel (dd/mm/aaaa, serial etc.).
+        value = parseImportDate(value) || value;
+      }
 
       if (value) {
         temValor = true;
@@ -216,7 +250,7 @@ export function buildImportPreview(
           return [];
         }
 
-        const raw = String(row[index] ?? '').trim();
+        const raw = toCellText(row[index]);
         const data = parseImportDate(raw);
 
         if (data) {

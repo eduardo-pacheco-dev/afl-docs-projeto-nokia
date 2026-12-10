@@ -4,6 +4,7 @@ import {
   FileUploaderButton,
   InlineNotification,
   Modal,
+  ProgressBar,
 } from '@carbon/react';
 import { Download } from '@carbon/icons-react';
 import { api } from '../../api';
@@ -22,6 +23,9 @@ export interface BulkImportModalProps {
   onImported: () => void;
 }
 
+/** Quantidade de linhas enviada por chamada, para atualizar o progresso. */
+const IMPORT_BATCH_SIZE = 25;
+
 /**
  * Importação em massa a partir de uma planilha Excel/CSV. Serviços cuja OC já
  * existe são atualizados; os demais são criados.
@@ -36,6 +40,7 @@ export default function BulkImportModal({
   const [preview, setPreview] = useState<ImportPreview | null>(null);
   const [parsing, setParsing] = useState(false);
   const [importing, setImporting] = useState(false);
+  const [processed, setProcessed] = useState(0);
   const [error, setError] = useState('');
   const [result, setResult] = useState<ImportResult | null>(null);
 
@@ -44,6 +49,7 @@ export default function BulkImportModal({
     setPreview(null);
     setParsing(false);
     setImporting(false);
+    setProcessed(0);
     setError('');
     setResult(null);
   };
@@ -96,11 +102,32 @@ export default function BulkImportModal({
 
     setImporting(true);
     setError('');
+    setProcessed(0);
+
+    const total = preview.rows.length;
+    const acumulado: ImportResult = {
+      criados: 0,
+      atualizados: 0,
+      erros: [],
+    };
+    let feitos = 0;
 
     try {
-      const importResult = await api.importar(preview.rows);
+      for (let start = 0; start < total; start += IMPORT_BATCH_SIZE) {
+        const lote = preview.rows.slice(start, start + IMPORT_BATCH_SIZE);
+        const parcial = await api.importar(lote);
 
-      setResult(importResult);
+        acumulado.criados += parcial.criados;
+        acumulado.atualizados += parcial.atualizados;
+        parcial.erros.forEach((item) => {
+          acumulado.erros.push({ ...item, linha: item.linha + start });
+        });
+
+        feitos += lote.length;
+        setProcessed(feitos);
+      }
+
+      setResult(acumulado);
       onImported();
     } catch (caught) {
       setError(getErrorMessage(caught, 'Não foi possível importar a planilha.'));
@@ -205,6 +232,19 @@ export default function BulkImportModal({
               : ''}
             .
           </p>
+        )}
+
+        {preview && importing && (
+          <ProgressBar
+            label="Importando planilha"
+            helperText={`${processed} de ${preview.rows.length} linhas`}
+            value={
+              preview.rows.length > 0
+                ? Math.round((processed / preview.rows.length) * 100)
+                : 0
+            }
+            max={100}
+          />
         )}
 
         {result && (

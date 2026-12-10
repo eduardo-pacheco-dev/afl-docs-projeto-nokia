@@ -337,12 +337,20 @@ test('persiste a data planejada de início e rejeita data inválida', () => {
       }),
     /data planejada/
   );
+  const brasileira = gas.api.criarServico({
+    ...VALID_PAYLOAD,
+    oc: 'OC-DATA-2',
+    dataInicioPlanejada: '07/12/2026',
+  });
+
+  assert.equal(brasileira.dataInicioPlanejada, '2026-12-07');
+
   expectThrows(
     () =>
       gas.api.criarServico({
         ...VALID_PAYLOAD,
-        oc: 'OC-DATA-2',
-        dataInicioPlanejada: '07/12/2026',
+        oc: 'OC-DATA-3',
+        dataInicioPlanejada: '07/13/2026',
       }),
     /data planejada/
   );
@@ -386,6 +394,7 @@ test('importa serviços e atualiza pela OC existente', () => {
 
   assert.equal(comOc.length, 1);
   assert.equal(comOc[0].nome, 'Importado A v2');
+  assert.equal(comOc[0].dataInicioPlanejada, '2026-12-07');
   assert.equal(
     servicos.some((servico) => servico.nome === 'Sem OC'),
     true

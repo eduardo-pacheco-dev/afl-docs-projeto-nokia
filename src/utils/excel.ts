@@ -70,7 +70,7 @@ function headerStyle(
  */
 export async function readSpreadsheet(file: File): Promise<SpreadsheetData> {
   const buffer = await file.arrayBuffer();
-  const workbook = read(buffer, { type: 'array' });
+  const workbook = read(buffer, { type: 'array', cellDates: true });
   const sheetName = workbook.SheetNames[0];
   const sheet = sheetName ? workbook.Sheets[sheetName] : null;
 
@@ -80,7 +80,7 @@ export async function readSpreadsheet(file: File): Promise<SpreadsheetData> {
 
   const matrix = utils.sheet_to_json<unknown[]>(sheet, {
     header: 1,
-    raw: false,
+    raw: true,
     defval: '',
   });
   const [header, ...rows] = matrix;
