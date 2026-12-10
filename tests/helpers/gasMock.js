@@ -368,6 +368,11 @@ class FakeFolder {
     return this.name;
   }
 
+  setName(name) {
+    this.name = name;
+    return this;
+  }
+
   createFile(blob) {
     return this.drive.createFile(this, blob);
   }
@@ -521,9 +526,7 @@ function createGas({ withTests = false } = {}) {
         resolverRejeicao,
         removerRejeicao,
         adicionarComentario,
-        removerComentario,
-        adicionarEventoCronograma,
-        removerEventoCronograma
+        removerComentario
       };
       globalThis.__internals = {
         getSheet_,

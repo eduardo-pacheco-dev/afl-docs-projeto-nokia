@@ -19,7 +19,6 @@ import type {
   Comment,
   FilePayload,
   Rejection,
-  ScheduleEvent,
   Service,
   ServicePayload,
 } from './types';
@@ -281,20 +280,6 @@ function normalizePrazo(value: unknown): string {
   return text;
 }
 
-function normalizeDataCronograma(value: unknown): string {
-  const data = normalizePrazo(value);
-  const [year, month, day] = data.split('-').map(Number);
-  const diaSemana = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
-
-  if (diaSemana === 0 || diaSemana === 6) {
-    throw new Error(
-      'O cronograma aceita apenas atividades de segunda a sexta.'
-    );
-  }
-
-  return data;
-}
-
 function normalizeCoordinate(
   value: string,
   limit: number,
@@ -423,7 +408,6 @@ export const mockApi = {
       checklist: defaultChecklist(config),
       rejeicoes: [],
       comentarios: [],
-      cronograma: [],
       criadoEm: now,
       atualizadoEm: now,
     };
@@ -749,76 +733,6 @@ export const mockApi = {
     const updated: Service = {
       ...service,
       comentarios: restantes,
-      atualizadoEm: new Date().toISOString(),
-    };
-
-    services[index] = updated;
-    write(services);
-    return delay(updated);
-  },
-
-  async adicionarEventoCronograma(
-    servicoId: string,
-    payload: { titulo: string; descricao: string; data: string }
-  ): Promise<Service> {
-    const titulo = String(payload?.titulo || '')
-      .trim()
-      .slice(0, 160);
-
-    if (!titulo) {
-      throw new Error('Informe o título da atividade.');
-    }
-
-    const descricao = String(payload?.descricao || '')
-      .trim()
-      .slice(0, 500);
-    const data = normalizeDataCronograma(payload?.data);
-    const services = read();
-    const index = serviceIndex(services, servicoId);
-    const service = services[index];
-    const agora = new Date().toISOString();
-    const cronograma = Array.isArray(service.cronograma)
-      ? service.cronograma.slice()
-      : [];
-    const evento: ScheduleEvent = {
-      id: createId(),
-      titulo,
-      descricao,
-      data,
-      criadoEm: agora,
-    };
-    const updated: Service = {
-      ...service,
-      cronograma: cronograma.concat(evento),
-      atualizadoEm: agora,
-    };
-
-    services[index] = updated;
-    write(services);
-    return delay(updated);
-  },
-
-  async removerEventoCronograma(
-    servicoId: string,
-    eventoId: string
-  ): Promise<Service> {
-    const services = read();
-    const index = serviceIndex(services, servicoId);
-    const service = services[index];
-    const cronograma = Array.isArray(service.cronograma)
-      ? service.cronograma
-      : [];
-    const restantes = cronograma.filter((item) => item.id !== eventoId);
-
-    if (restantes.length === cronograma.length) {
-      throw new Error(
-        'Atividade não encontrada. Atualize a página e tente novamente.'
-      );
-    }
-
-    const updated: Service = {
-      ...service,
-      cronograma: restantes,
       atualizadoEm: new Date().toISOString(),
     };
 

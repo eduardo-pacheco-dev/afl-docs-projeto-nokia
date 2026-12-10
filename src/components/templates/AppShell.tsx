@@ -14,7 +14,6 @@ import type { RouteView } from '../../types';
 
 export interface AppShellProps {
   view: RouteView;
-  serviceId: string | null;
   loading: boolean;
   onRefresh: () => void;
   onNavigate: (view: RouteView, serviceId?: string | null) => void;
@@ -26,7 +25,6 @@ export interface AppShellProps {
  */
 export default function AppShell({
   view,
-  serviceId,
   loading,
   onRefresh,
   onNavigate,
@@ -42,12 +40,8 @@ export default function AppShell({
         <HeaderNavigation aria-label="Navegação principal">
           <HeaderMenuItem
             href="#/servicos"
-            isActive={
-              view === 'services' || view === 'details' || view === 'schedule'
-            }
-            isCurrentPage={
-              view === 'services' || view === 'details' || view === 'schedule'
-            }
+            isActive={view === 'services' || view === 'details'}
+            isCurrentPage={view === 'services' || view === 'details'}
           >
             Serviços
           </HeaderMenuItem>
@@ -78,17 +72,8 @@ export default function AppShell({
             </>
           ) : (
             <HeaderGlobalAction
-              aria-label={
-                view === 'schedule'
-                  ? 'Voltar para detalhes'
-                  : 'Voltar para serviços'
-              }
-              onClick={() =>
-                onNavigate(
-                  view === 'schedule' ? 'details' : 'services',
-                  view === 'schedule' ? serviceId : null
-                )
-              }
+              aria-label="Voltar para serviços"
+              onClick={() => onNavigate('services')}
             >
               <ArrowLeft />
             </HeaderGlobalAction>

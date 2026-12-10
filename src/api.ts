@@ -4,7 +4,6 @@ import type {
   CommentPayload,
   FilePayload,
   RejectionPayload,
-  ScheduleEventPayload,
   Service,
   ServicePayload,
 } from './types';
@@ -156,31 +155,5 @@ export const api = {
           comentarioId
         )
       : mockApi.removerComentario(servicoId, comentarioId);
-  },
-
-  adicionarEventoCronograma(
-    servicoId: string,
-    payload: ScheduleEventPayload
-  ): Promise<Service> {
-    return isAppsScript
-      ? callAppsScript<Service>(
-          'adicionarEventoCronograma',
-          servicoId,
-          payload
-        )
-      : mockApi.adicionarEventoCronograma(servicoId, payload);
-  },
-
-  removerEventoCronograma(
-    servicoId: string,
-    eventoId: string
-  ): Promise<Service> {
-    return isAppsScript
-      ? callAppsScript<Service>(
-          'removerEventoCronograma',
-          servicoId,
-          eventoId
-        )
-      : mockApi.removerEventoCronograma(servicoId, eventoId);
   },
 };

@@ -14,7 +14,6 @@ import { getErrorMessage } from './utils';
 import AppShell from './components/templates/AppShell';
 import ServicesPage from './pages/ServicesPage';
 import ServiceDetailsPage from './pages/ServiceDetailsPage';
-import ServiceSchedulePage from './pages/ServiceSchedulePage';
 import ConfigurationPage from './pages/ConfigurationPage';
 import ServiceFormModal from './components/organisms/ServiceFormModal';
 import DeleteServiceModal from './components/organisms/DeleteServiceModal';
@@ -32,12 +31,8 @@ function getRouteFromHash(): AppRoute {
 
   if (hash.startsWith('servicos/')) {
     const rest = hash.slice('servicos/'.length);
-    const [encodedId, subview] = rest.split('/');
+    const [encodedId] = rest.split('/');
     const serviceId = decodeURIComponent(encodedId || '');
-
-    if (subview === 'cronograma') {
-      return { view: 'schedule', serviceId };
-    }
 
     return { view: 'details', serviceId };
   }
@@ -111,11 +106,9 @@ export default function App() {
       const hash =
         nextView === 'config'
           ? '#/configuracoes'
-          : nextView === 'schedule'
-            ? `#/servicos/${encodeURIComponent(serviceId || '')}/cronograma`
-            : nextView === 'details'
-              ? `#/servicos/${encodeURIComponent(serviceId || '')}`
-              : '#/servicos';
+          : nextView === 'details'
+            ? `#/servicos/${encodeURIComponent(serviceId || '')}`
+            : '#/servicos';
 
       if (window.location.hash !== hash) {
         window.location.hash = hash;
@@ -258,7 +251,7 @@ export default function App() {
 
   const selectedService = useMemo(
     () =>
-      view === 'details' || view === 'schedule'
+      view === 'details'
         ? services.find((service) => service.id === route.serviceId) || null
         : null,
     [view, services, route.serviceId]
@@ -268,7 +261,6 @@ export default function App() {
     <>
       <AppShell
         view={view}
-        serviceId={route.serviceId}
         loading={loading}
         onRefresh={() => {
           void refresh();
@@ -299,13 +291,6 @@ export default function App() {
             onEdit={openEdit}
             onDelete={openDelete}
             onServiceUpdated={handleServiceUpdated}
-            onSchedule={(service) => navigate('schedule', service.id)}
-          />
-        ) : view === 'schedule' ? (
-          <ServiceSchedulePage
-            service={selectedService}
-            loading={loading}
-            onBack={() => navigate('details', route.serviceId)}
           />
         ) : (
           <ConfigurationPage

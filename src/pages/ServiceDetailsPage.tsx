@@ -40,7 +40,6 @@ export interface ServiceDetailsPageProps {
   onEdit: (service: Service) => void;
   onDelete: (service: Service) => void;
   onServiceUpdated: (service: Service) => void;
-  onSchedule: (service: Service) => void;
 }
 
 /**
@@ -52,7 +51,6 @@ export default function ServiceDetailsPage({
   onEdit,
   onDelete,
   onServiceUpdated,
-  onSchedule,
 }: ServiceDetailsPageProps) {
   const title = service ? service.nome : 'Detalhes do serviço';
   const latitude = service ? String(service.latitude || '').trim() : '';
@@ -90,13 +88,6 @@ export default function ServiceDetailsPage({
                   onClick={() => onEdit(service)}
                 >
                   Editar serviço
-                </Button>
-                <Button
-                  kind="tertiary"
-                  renderIcon={Roadmap}
-                  onClick={() => onSchedule(service)}
-                >
-                  Cronograma
                 </Button>
                 <Button
                   kind="danger--tertiary"

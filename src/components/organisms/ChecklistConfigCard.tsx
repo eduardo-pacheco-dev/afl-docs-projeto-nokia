@@ -283,8 +283,8 @@ export default function ChecklistConfigCard({
 
       <p className="config-hint">
         Arraste as tarefas para definir a ordem. O SLA é a duração da tarefa
-        em dias úteis e define as barras do cronograma em cascata. Marque
-        “Exige anexo” para impedir a conclusão sem um documento anexado.
+        em dias úteis. Marque “Exige anexo” para impedir a conclusão sem um
+        documento anexado.
       </p>
 
       <div className="config-add">

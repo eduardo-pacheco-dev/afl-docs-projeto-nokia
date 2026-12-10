@@ -14,7 +14,6 @@ CRUD de serviços feito com **React + TypeScript + Vite**, publicado como **web 
 - **Checklist** por serviço em formato de **timeline**, com as tarefas **MOS**, **Instalação** e **RFA**, incluindo SLA, progresso e data de conclusão.
 - Seção de **rejeições** por serviço, com várias ocorrências, motivo, prazo de resolução, status pendente/resolvida e indicação de retorno a campo.
 - Seção de **comentários** por serviço, com identificação do e-mail do autor, registro cronológico e remoção.
-- **Página de cronograma** por serviço em **gráfico de Gantt**, gerado pelo checklist em cascata, com o SLA de cada tarefa em dias úteis.
 - Exclusão com confirmação em modal de perigo.
 - Estados de carregamento, catálogo vazio, busca sem resultados e erro com ação de nova tentativa.
 - Notificações de sucesso e de erro.
@@ -30,10 +29,10 @@ CRUD de serviços feito com **React + TypeScript + Vite**, publicado como **web 
 │  ├─ components/
 │  │  ├─ atoms/               # componentes indivisíveis (tags, itens de detalhe, avisos)
 │  │  ├─ molecules/           # composições pequenas (filtros, linhas de config, itens de lista)
-│  │  ├─ organisms/           # seções e blocos funcionais (tabela, modais, editor, Gantt)
+│  │  ├─ organisms/           # seções e blocos funcionais (tabela, modais, editor)
 │  │  └─ templates/           # estrutura de layout (AppShell)
-│  ├─ pages/                  # telas por rota (serviços, detalhes, cronograma, configurações)
-│  ├─ domain/                 # regras de negócio (checklist, cronograma, catálogo, config)
+│  ├─ pages/                  # telas por rota (serviços, detalhes, configurações)
+│  ├─ domain/                 # regras de negócio (checklist, catálogo, config)
 │  ├─ utils/                  # funções puras (datas, coordenadas, arquivos, busca, formatação)
 │  ├─ types/                  # tipos compartilhados e tipagem de google.script.run
 │  ├─ styles/index.scss       # Carbon + fontes IBM Plex locais
@@ -198,17 +197,6 @@ Os dados relacionados ficam em **abas separadas**, uma linha por registro, sem J
 | `criadoEm` | Data/hora ISO 8601 |
 | `autorEmail` | E-mail do usuário que comentou |
 
-**Aba `Cronograma`**
-
-| Coluna | Conteúdo |
-| --- | --- |
-| `id` | UUID da atividade |
-| `servicoId` | ID do serviço |
-| `titulo` | Título da atividade |
-| `descricao` | Descrição (opcional) |
-| `data` | Data da atividade (`AAAA-MM-DD`) |
-| `criadoEm` | Data/hora ISO 8601 |
-
 **Aba `Anexos`**
 
 | Coluna | Conteúdo |
@@ -224,7 +212,7 @@ Os dados relacionados ficam em **abas separadas**, uma linha por registro, sem J
 
 As opções de **categoria**, **status**, **criticidade** e **projeto** ficam na aba `Configuracoes`, com as colunas `tipo`, `valor`, `ordem`, `requerAnexo`, `itemId` e `slaDias`. O backend usa essa mesma configuração na validação dos serviços. Uma opção em uso por qualquer serviço não pode ser removida nem renomeada. As listas de **responsáveis**, **responsáveis técnicos** e **responsáveis analistas** também ficam nessa aba e são usadas como sugestões no formulário (o usuário ainda pode digitar um valor novo). As listas podem ser reordenadas por arrastar e soltar e ter seus itens editados inline pelo ícone de lápis. A ordem é usada no formulário e no filtro da listagem.
 
-As **tarefas do checklist** também ficam na aba `Configuracoes`, com `tipo = checklist`, o nome em `valor`, a ordem em `ordem`, a exigência de anexo em `requerAnexo`, o identificador estável em `itemId` e o SLA em dias úteis em `slaDias`. Elas podem ser adicionadas, removidas, renomeadas, reordenadas e ter o SLA ajustado na página de configurações. O SLA aceita valores inteiros de 1 a 365 dias úteis e é usado pelo gráfico de Gantt.
+As **tarefas do checklist** também ficam na aba `Configuracoes`, com `tipo = checklist`, o nome em `valor`, a ordem em `ordem`, a exigência de anexo em `requerAnexo`, o identificador estável em `itemId` e o SLA em dias úteis em `slaDias`. Elas podem ser adicionadas, removidas, renomeadas, reordenadas e ter o SLA ajustado na página de configurações. O SLA aceita valores inteiros de 1 a 365 dias úteis.
 
 Ao abrir uma planilha criada pela versão anterior, a coluna `url` é movida para uma coluna oculta chamada `urlAntiga`, preservando os valores existentes. A URL deixa de fazer parte do modelo, do formulário e da API.
 
@@ -265,25 +253,11 @@ Cada serviço pode ter vários comentários, exibidos abaixo das rejeições na 
 - É possível remover um comentário.
 - Os registros ficam na aba `Comentarios`, uma linha por comentário.
 
-### Cronograma
-
-Cada serviço tem uma página de cronograma em `#/servicos/<id>/cronograma`, acessível pelo botão **Cronograma** na página de detalhes.
-
-- O cronograma é exibido como **gráfico de Gantt** e é formado pelas tarefas do **checklist**, na ordem configurada.
-- Cada tarefa ocupa uma barra com duração igual ao seu **SLA em dias úteis**.
-- As tarefas seguem **em cascata**: a próxima começa no primeiro dia útil após o término da anterior.
-- A data de início pode ser alterada na própria página, com atalhos para **Hoje** e para o **início do serviço**. A escolha fica salva no navegador.
-- Sábados e domingos são desconsiderados; a data inicial é ajustada para o próximo dia útil quando necessário.
-- As barras indicam **concluída**, **em andamento**, **atrasada** ou **planejada**, com base na data atual e nas conclusões do checklist.
-- O cabeçalho resume total de atividades, SLA total, previsão de término, progresso e tarefas atrasadas.
-
-A aba `Cronograma` com atividades manuais do calendário anterior permanece no backend apenas por compatibilidade; ela não é usada pelo gráfico de Gantt.
-
 ### Anexos no Google Drive
 
 A seção **Anexos** da página de detalhes permite enviar arquivos para três tipos: **TSSR**, **DOC-D** e **DWG**. Cada serviço pode ter vários arquivos do mesmo tipo. Todos os tipos aceitam **PDF**, **Word** e **Excel**; o tipo **DWG** aceita também arquivos `.dwg` e `.dxf`.
 
-- Os arquivos são gravados no Drive na pasta `Gestão de Serviços - Anexos`, dentro de uma subpasta por serviço (`Nome [id]`).
+- Os arquivos são gravados no Drive na pasta `Gestão de Serviços - Anexos`, dentro de uma subpasta por serviço no formato `Nome - AFL Code - OC [id]` (o AFL Code e a OC só aparecem quando preenchidos). O `[id]` no final é o identificador do serviço e garante que a pasta continue sendo encontrada após renomear; pastas antigas no formato `Nome [id]` são renomeadas automaticamente no próximo upload.
 - Os metadados (`id`, `servicoId`, `tipo`, `nome`, `url`, `tamanho`, `mimeType`, `criadoEm`) ficam na aba `Anexos`, uma linha por arquivo.
 - Os links são compartilhados com o domínio (`DOMAIN_WITH_LINK`) em modo leitura; se a política do domínio bloquear, o arquivo permanece acessível apenas para quem já tem permissão.
 - O limite é de **40 MB por arquivo**, com barra de progresso durante a leitura e o envio. No modo de desenvolvimento (`localStorage`) o limite permanece em 2 MB.
@@ -338,7 +312,6 @@ Ela cobre:
 - configuração de tarefas do checklist com ordem, SLA e exigência de anexo;
 - registro, resolução e remoção de rejeições com prazo e retorno a campo;
 - registro e remoção de comentários;
-- registro e remoção de atividades do cronograma legado, com bloqueio de fins de semana;
 - execução da suíte de integração do Apps Script sem tocar na planilha de produção.
 
 ### Ambiente de teste no Google Apps Script

@@ -62,14 +62,6 @@ export interface Comment {
   criadoEm: string;
 }
 
-export interface ScheduleEvent {
-  id: string;
-  titulo: string;
-  descricao: string;
-  data: string;
-  criadoEm: string;
-}
-
 export interface ServicePayload {
   nome: string;
   descricao: string;
@@ -99,7 +91,6 @@ export interface Service extends ServicePayload {
   anexos?: Attachment[];
   rejeicoes?: Rejection[];
   comentarios?: Comment[];
-  cronograma?: ScheduleEvent[];
   criadoEm: string;
   atualizadoEm: string;
 }
@@ -151,22 +142,9 @@ export interface CommentPayload {
   texto: string;
 }
 
-export interface ScheduleEventPayload {
-  titulo: string;
-  descricao: string;
-  data: string;
-}
-
-export type RouteView = 'services' | 'details' | 'schedule' | 'config';
+export type RouteView = 'services' | 'details' | 'config';
 
 export interface AppRoute {
   view: RouteView;
   serviceId: string | null;
-}
-
-export type TaskStatus = 'done' | 'late' | 'active' | 'planned';
-
-export interface ScheduleTask extends ChecklistItem {
-  start: string;
-  end: string;
 }

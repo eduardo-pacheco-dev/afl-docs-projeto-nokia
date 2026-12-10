@@ -813,6 +813,47 @@ test('anexa arquivos e persiste os metadados na planilha', () => {
 
   assert.equal(atualizado.nome, 'Portal com Anexos');
   assert.equal(atualizado.anexos.length, 2);
+
+  const subpasta = gas.driveApp.rootFolders[0].folders[0];
+  assert.equal(
+    subpasta.getName(),
+    `Portal de Testes - AFL-001 - OC-2026-001 [${criado.id}]`
+  );
+});
+
+test('renomeia a pasta de anexos para incluir AFL Code e OC', () => {
+  const gas = createGas();
+  const criado = gas.api.criarServico({
+    ...VALID_PAYLOAD,
+    aflCode: '',
+    oc: '',
+  });
+
+  gas.api.anexarArquivo(criado.id, 'TSSR', {
+    nome: 'relatorio.pdf',
+    mimeType: 'application/pdf',
+    base64: Buffer.from('conteudo').toString('base64'),
+  });
+
+  const subpasta = gas.driveApp.rootFolders[0].folders[0];
+  assert.equal(subpasta.getName(), `Portal de Testes [${criado.id}]`);
+
+  gas.api.atualizarServico(criado.id, {
+    ...VALID_PAYLOAD,
+    aflCode: 'AFL-002',
+    oc: 'OC-2026-002',
+  });
+  gas.api.anexarArquivo(criado.id, 'DOC-D', {
+    nome: 'documentacao.pdf',
+    mimeType: 'application/pdf',
+    base64: Buffer.from('conteudo').toString('base64'),
+  });
+
+  assert.equal(gas.driveApp.rootFolders[0].folders.length, 1);
+  assert.equal(
+    subpasta.getName(),
+    `Portal de Testes - AFL-002 - OC-2026-002 [${criado.id}]`
+  );
 });
 
 test('remove um anexo e envia o arquivo para a lixeira', () => {
@@ -1270,90 +1311,6 @@ test('lê comentários antigos sem e-mail do autor', () => {
     servico.comentarios[0].criadoEm,
     '2026-01-01T10:00:00.000Z'
   );
-});
-
-test('registra e remove atividades do cronograma', () => {
-  const gas = createGas();
-  const criado = gas.api.criarServico(VALID_PAYLOAD);
-
-  assert.equal(criado.cronograma.length, 0);
-
-  const comEvento = gas.api.adicionarEventoCronograma(criado.id, {
-    titulo: '  Instalação no site  ',
-    descricao: '  Equipe técnica  ',
-    data: '2026-12-21',
-  });
-
-  assert.equal(comEvento.cronograma.length, 1);
-  assert.equal(comEvento.cronograma[0].titulo, 'Instalação no site');
-  assert.equal(comEvento.cronograma[0].descricao, 'Equipe técnica');
-  assert.equal(comEvento.cronograma[0].data, '2026-12-21');
-  assert.ok(comEvento.cronograma[0].criadoEm);
-
-  const salvo = gas.api.listarServicos()[0];
-  assert.equal(salvo.cronograma.length, 1);
-  assert.equal(salvo.cronograma[0].titulo, 'Instalação no site');
-
-  const atualizado = gas.api.atualizarServico(criado.id, {
-    ...VALID_PAYLOAD,
-    nome: 'Serviço com cronograma',
-  });
-
-  assert.equal(atualizado.cronograma.length, 1);
-
-  const removido = gas.api.removerEventoCronograma(
-    criado.id,
-    comEvento.cronograma[0].id
-  );
-
-  assert.equal(removido.cronograma.length, 0);
-});
-
-test('rejeita atividade em fim de semana ou sem título', () => {
-  const gas = createGas();
-  const criado = gas.api.criarServico(VALID_PAYLOAD);
-
-  expectThrows(
-    () =>
-      gas.api.adicionarEventoCronograma(criado.id, {
-        titulo: 'Sábado',
-        data: '2026-12-19',
-      }),
-    /segunda a sexta/
-  );
-  expectThrows(
-    () =>
-      gas.api.adicionarEventoCronograma(criado.id, {
-        titulo: 'Domingo',
-        data: '2026-12-20',
-      }),
-    /segunda a sexta/
-  );
-  expectThrows(
-    () =>
-      gas.api.adicionarEventoCronograma(criado.id, {
-        titulo: '   ',
-        data: '2026-12-21',
-      }),
-    /título da atividade/
-  );
-});
-
-test('remove as atividades do cronograma ao excluir o serviço', () => {
-  const gas = createGas();
-  const criado = gas.api.criarServico(VALID_PAYLOAD);
-
-  gas.api.adicionarEventoCronograma(criado.id, {
-    titulo: 'Atividade',
-    data: '2026-12-21',
-  });
-  gas.api.excluirServico(criado.id);
-
-  const sheet = gas.internals
-    .getSpreadsheet_()
-    .getSheetByName('Cronograma');
-
-  assert.equal(sheet.getLastRow(), 1);
 });
 
 function parseBooleanForTest(value) {

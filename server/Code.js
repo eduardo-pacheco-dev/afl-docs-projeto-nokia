@@ -13,7 +13,6 @@ const CHECKLIST_SHEET_NAME = 'Checklist';
 const REJEICOES_SHEET_NAME = 'Rejeicoes';
 const ANEXOS_SHEET_NAME = 'Anexos';
 const COMENTARIOS_SHEET_NAME = 'Comentarios';
-const CRONOGRAMA_SHEET_NAME = 'Cronograma';
 const PROP_SPREADSHEET_ID = 'GESTAO_SERVICOS_SPREADSHEET_ID';
 const PROP_TEST_SPREADSHEET_ID = 'GESTAO_SERVICOS_TEST_SPREADSHEET_ID';
 
@@ -45,15 +44,6 @@ const COMENTARIOS_HEADERS = [
   'criadoEm',
   'autorEmail',
 ];
-const CRONOGRAMA_HEADERS = [
-  'id',
-  'servicoId',
-  'titulo',
-  'descricao',
-  'data',
-  'criadoEm',
-];
-
 const CONFIG_HEADERS = [
   'tipo',
   'valor',
@@ -252,7 +242,6 @@ function criarServico(payload) {
       checklist,
       rejeicoes: [],
       comentarios: [],
-      cronograma: [],
     };
   } finally {
     lock.releaseLock();
@@ -907,164 +896,6 @@ function removerComentario(servicoId, comentarioId) {
 }
 
 /**
- * Adiciona uma atividade ao cronograma de um serviço.
- *
- * @param {string} servicoId
- * @param {{ titulo: string, descricao: string, data: string }} payload
- * @return {Object} Serviço atualizado.
- */
-function adicionarEventoCronograma(servicoId, payload) {
-  const serviceId = String(servicoId || '').trim();
-
-  if (!serviceId) {
-    throw new Error('Serviço não informado.');
-  }
-  if (!payload || typeof payload !== 'object') {
-    throw new Error('Atividade inválida.');
-  }
-
-  const titulo = normalizeText_(payload.titulo).slice(0, 160);
-
-  if (!titulo) {
-    throw new Error('Informe o título da atividade.');
-  }
-
-  const descricao = normalizeText_(payload.descricao).slice(0, 500);
-  const data = normalizarDataCronograma_(payload.data);
-  const lock = LockService.getScriptLock();
-
-  lock.waitLock(10000);
-  try {
-    const sheet = getSheet_();
-    const rowIndex = findRowIndex_(sheet, serviceId);
-
-    if (rowIndex === -1) {
-      throw new Error('Serviço não encontrado. Atualize a página e tente novamente.');
-    }
-
-    const existing = rowToService_(
-      sheet.getRange(rowIndex, 1, 1, HEADERS.length).getValues()[0]
-    );
-    const agora = new Date().toISOString();
-    const evento = {
-      id: Utilities.getUuid(),
-      servicoId: serviceId,
-      titulo,
-      descricao,
-      data,
-      criadoEm: agora,
-    };
-    const cronogramaSheet = getAuxSheet_(
-      CRONOGRAMA_SHEET_NAME,
-      CRONOGRAMA_HEADERS
-    );
-
-    appendAuxRows_(
-      cronogramaSheet,
-      [CRONOGRAMA_HEADERS.map((header) => evento[header])]
-    );
-
-    const updated = {
-      ...existing,
-      atualizadoEm: agora,
-    };
-
-    sheet
-      .getRange(rowIndex, 1, 1, HEADERS.length)
-      .setValues([serviceToRow_(updated)]);
-
-    return obterServicoComRelacionados_(updated);
-  } finally {
-    lock.releaseLock();
-  }
-}
-
-/**
- * Remove uma atividade do cronograma de um serviço.
- *
- * @param {string} servicoId
- * @param {string} eventoId
- * @return {Object} Serviço atualizado.
- */
-function removerEventoCronograma(servicoId, eventoId) {
-  const serviceId = String(servicoId || '').trim();
-  const itemId = String(eventoId || '').trim();
-
-  if (!serviceId) {
-    throw new Error('Serviço não informado.');
-  }
-  if (!itemId) {
-    throw new Error('Atividade não informada.');
-  }
-
-  const lock = LockService.getScriptLock();
-
-  lock.waitLock(10000);
-  try {
-    const sheet = getSheet_();
-    const rowIndex = findRowIndex_(sheet, serviceId);
-
-    if (rowIndex === -1) {
-      throw new Error('Serviço não encontrado. Atualize a página e tente novamente.');
-    }
-
-    const existing = rowToService_(
-      sheet.getRange(rowIndex, 1, 1, HEADERS.length).getValues()[0]
-    );
-    const cronogramaSheet = getAuxSheet_(
-      CRONOGRAMA_SHEET_NAME,
-      CRONOGRAMA_HEADERS
-    );
-    const idColuna = CRONOGRAMA_HEADERS.indexOf('id');
-    const servicoColuna = CRONOGRAMA_HEADERS.indexOf('servicoId');
-    const removido = deleteAuxRowsWhere_(
-      cronogramaSheet,
-      CRONOGRAMA_HEADERS,
-      (row) =>
-        String(row[idColuna] || '').trim() === itemId &&
-        String(row[servicoColuna] || '').trim() === serviceId
-    );
-
-    if (!removido) {
-      throw new Error('Atividade não encontrada. Atualize a página e tente novamente.');
-    }
-
-    const updated = {
-      ...existing,
-      atualizadoEm: new Date().toISOString(),
-    };
-
-    sheet
-      .getRange(rowIndex, 1, 1, HEADERS.length)
-      .setValues([serviceToRow_(updated)]);
-
-    return obterServicoComRelacionados_(updated);
-  } finally {
-    lock.releaseLock();
-  }
-}
-
-/**
- * Valida uma data do cronograma, aceitando apenas segunda a sexta.
- *
- * @param {*} value
- * @return {string}
- */
-function normalizarDataCronograma_(value) {
-  const data = normalizarPrazo_(value);
-  const [ano, mes, dia] = data.split('-').map(Number);
-  const diaSemana = new Date(Date.UTC(ano, mes - 1, dia)).getUTCDay();
-
-  if (diaSemana === 0 || diaSemana === 6) {
-    throw new Error(
-      'O cronograma aceita apenas atividades de segunda a sexta.'
-    );
-  }
-
-  return data;
-}
-
-/**
  * Retorna o e-mail do usuário que está executando o script.
  *
  * @return {string}
@@ -1180,8 +1011,43 @@ function getAnexosRootFolder_() {
 }
 
 /**
+ * Limpa um trecho usado no nome da pasta, removendo caracteres inválidos no
+ * Drive e limitando o tamanho.
+ *
+ * @param {*} value
+ * @param {number} maxLength
+ * @return {string}
+ */
+function sanitizeFolderNamePart_(value, maxLength) {
+  return String(value || '')
+    .replace(/[\\/:*?"<>|]/g, '-')
+    .trim()
+    .slice(0, maxLength);
+}
+
+/**
+ * Monta o nome da subpasta de anexos do serviço. O id fica no final, entre
+ * colchetes, para que a pasta continue sendo encontrada após renomear. Quando
+ * existem, o AFL Code e a OC também entram no nome para facilitar a
+ * identificação no Drive.
+ *
+ * @param {Object} service
+ * @return {string}
+ */
+function nomePastaAnexos_(service) {
+  const nome = sanitizeFolderNamePart_(service.nome, 80) || 'Serviço';
+  const identificadores = [
+    sanitizeFolderNamePart_(service.aflCode, 60),
+    sanitizeFolderNamePart_(service.oc, 60),
+  ].filter(Boolean);
+
+  return `${[nome, ...identificadores].join(' - ')} [${service.id}]`;
+}
+
+/**
  * Retorna (ou cria) a subpasta de anexos de um serviço. O ID do serviço é
  * mantido no nome para que a pasta continue sendo encontrada após renomear.
+ * Pastas criadas antes do AFL Code e da OC entrarem no nome são renomeadas.
  *
  * @param {Object} service
  * @return {GoogleAppsScript.Drive.Folder}
@@ -1189,22 +1055,22 @@ function getAnexosRootFolder_() {
 function getAnexosFolder_(service) {
   const root = getAnexosRootFolder_();
   const sufixo = `[${service.id}]`;
+  const nome = nomePastaAnexos_(service);
   const folders = root.getFolders();
 
   while (folders.hasNext()) {
     const folder = folders.next();
 
     if (folder.getName().slice(-sufixo.length) === sufixo) {
+      if (folder.getName() !== nome) {
+        folder.setName(nome);
+      }
+
       return folder;
     }
   }
 
-  const nome = (service.nome || 'Serviço')
-    .replace(/[\\/:*?"<>|]/g, '-')
-    .slice(0, 80)
-    .trim();
-
-  return root.createFolder(`${nome || 'Serviço'} ${sufixo}`);
+  return root.createFolder(nome);
 }
 
 /**
@@ -2192,11 +2058,6 @@ function removerRelacionados_(servicoId) {
     COMENTARIOS_HEADERS,
     servicoId
   );
-  deleteAuxRowsByService_(
-    CRONOGRAMA_SHEET_NAME,
-    CRONOGRAMA_HEADERS,
-    servicoId
-  );
 }
 
 /**
@@ -2363,36 +2224,7 @@ function lerComentariosPorServico_() {
 }
 
 /**
- * @return {Object<string, Object[]>}
- */
-function lerCronogramaPorServico_() {
-  const sheet = getAuxSheet_(CRONOGRAMA_SHEET_NAME, CRONOGRAMA_HEADERS);
-  const map = {};
-
-  lerAuxRows_(sheet, CRONOGRAMA_HEADERS).forEach((row) => {
-    const servicoId = row.servicoId;
-
-    if (!servicoId) {
-      return;
-    }
-    if (!map[servicoId]) {
-      map[servicoId] = [];
-    }
-    map[servicoId].push({
-      id: row.id,
-      titulo: row.titulo,
-      descricao: row.descricao,
-      data: row.data,
-      criadoEm: row.criadoEm,
-    });
-  });
-
-  return map;
-}
-
-/**
- * Acrescenta anexos, checklist, rejeições, comentários e cronograma às linhas
- * de serviços.
+ * Acrescenta anexos, checklist, rejeições e comentários às linhas de serviços.
  *
  * @param {Object[]} servicos
  * @return {Object[]}
@@ -2402,7 +2234,6 @@ function anexarRelacionados_(servicos) {
   const checklists = lerChecklistPorServico_();
   const rejeicoes = lerRejeicoesPorServico_();
   const comentarios = lerComentariosPorServico_();
-  const cronograma = lerCronogramaPorServico_();
 
   return servicos.map((servico) => ({
     ...servico,
@@ -2410,7 +2241,6 @@ function anexarRelacionados_(servicos) {
     checklist: normalizarChecklist_(checklists[servico.id] || []),
     rejeicoes: rejeicoes[servico.id] || [],
     comentarios: comentarios[servico.id] || [],
-    cronograma: cronograma[servico.id] || [],
   }));
 }
 
