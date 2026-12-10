@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import {
+  InlineNotification,
   Link,
   OverflowMenu,
   OverflowMenuItem,
@@ -8,13 +9,14 @@ import {
 import { OverflowMenuVertical } from '@carbon/icons-react';
 import { api } from '../../api';
 import { normalizeServiceChecklist } from '../../domain/checklist';
-import { buildKanban } from '../../domain/kanban';
+import { buildKanban, type KanbanColumn } from '../../domain/kanban';
 import type {
   ChecklistItem,
   ChecklistItemConfig,
   Service,
 } from '../../types';
 import { dateOnlyToIso, formatDate, getErrorMessage } from '../../utils';
+import { exportServices } from '../../utils/excel';
 import CriticidadeTag from '../atoms/CriticidadeTag';
 import StatusTag from '../atoms/StatusTag';
 import ServiceProgress from '../molecules/ServiceProgress';
@@ -47,7 +49,32 @@ export default function KanbanBoard({
   const [pending, setPending] = useState<PendingComplete | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [exportingColumn, setExportingColumn] = useState('');
+  const [exportError, setExportError] = useState('');
   const columns = buildKanban(services, checklist);
+
+  const handleExportColumn = async (column: KanbanColumn) => {
+    if (column.services.length === 0 || exportingColumn) {
+      return;
+    }
+
+    setExportingColumn(column.id);
+    setExportError('');
+
+    try {
+      const completos = await api.exportar();
+      const ids = new Set(column.services.map((service) => service.id));
+      const selecionados = completos.filter((service) => ids.has(service.id));
+
+      exportServices(selecionados, checklist);
+    } catch (caught) {
+      setExportError(
+        getErrorMessage(caught, 'Não foi possível exportar a coluna.')
+      );
+    } finally {
+      setExportingColumn('');
+    }
+  };
 
   const handleConfirmComplete = async (data: string) => {
     if (!pending || saving) {
@@ -78,14 +105,50 @@ export default function KanbanBoard({
 
   return (
     <>
+    {exportError && (
+      <div className="kanban-error">
+        <InlineNotification
+          kind="error"
+          lowContrast
+          title="Não foi possível exportar"
+          subtitle={exportError}
+          onCloseButtonClick={() => setExportError('')}
+        />
+      </div>
+    )}
+
     <div className="kanban" aria-label="Catálogo em Kanban">
       {columns.map((column) => (
         <section className="kanban-column" key={column.id}>
           <header className="kanban-column__header">
             <h3 className="kanban-column__title">{column.label}</h3>
-            <span className="kanban-column__count">
-              {column.services.length}
-            </span>
+            <div className="kanban-column__tools">
+              <span className="kanban-column__count">
+                {column.services.length}
+              </span>
+              <OverflowMenu
+                ariaLabel={`Ações da coluna ${column.label}`}
+                iconDescription="Ações da coluna"
+                renderIcon={OverflowMenuVertical}
+                size="sm"
+                flipped
+              >
+                <OverflowMenuItem
+                  itemText={
+                    exportingColumn === column.id
+                      ? 'Exportando…'
+                      : 'Exportar coluna (Excel)'
+                  }
+                  disabled={
+                    column.services.length === 0 ||
+                    Boolean(exportingColumn)
+                  }
+                  onClick={() => {
+                    void handleExportColumn(column);
+                  }}
+                />
+              </OverflowMenu>
+            </div>
           </header>
 
           <div className="kanban-column__body">

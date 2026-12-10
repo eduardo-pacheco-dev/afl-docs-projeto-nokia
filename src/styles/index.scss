@@ -220,6 +220,17 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+.kanban-column__tools {
+  display: flex;
+  align-items: center;
+  gap: spacing.$spacing-02;
+  flex-shrink: 0;
+}
+
+.kanban-error {
+  padding: 0 spacing.$spacing-05 spacing.$spacing-04;
+}
+
 .kanban-column__body {
   display: flex;
   flex-direction: column;
