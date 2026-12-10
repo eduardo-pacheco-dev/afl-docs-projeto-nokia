@@ -170,7 +170,7 @@ export interface ImportResult {
   erros: ImportError[];
 }
 
-export type RouteView = 'services' | 'details' | 'config';
+export type RouteView = 'services' | 'details' | 'activities' | 'config';
 
 export interface AppRoute {
   view: RouteView;

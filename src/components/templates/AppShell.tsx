@@ -46,6 +46,13 @@ export default function AppShell({
               Serviços
             </HeaderMenuItem>
             <HeaderMenuItem
+              href="#/atividades"
+              isActive={view === 'activities'}
+              isCurrentPage={view === 'activities'}
+            >
+              Atividades
+            </HeaderMenuItem>
+            <HeaderMenuItem
               href="#/configuracoes"
               isActive={view === 'config'}
               isCurrentPage={view === 'config'}

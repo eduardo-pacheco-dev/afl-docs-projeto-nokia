@@ -1,5 +1,4 @@
-import type { ChangeEvent } from 'react';
-import { FileUploaderButton } from '@carbon/react';
+import { FileUploaderDropContainer } from '@carbon/react';
 import type { AttachmentType } from '../../constants';
 import type { UploadProgressState } from '../../hooks/useUploadProgress';
 import type { Attachment } from '../../types';
@@ -12,12 +11,12 @@ export interface AttachmentGroupProps {
   attachments: Attachment[];
   upload: UploadProgressState | null;
   busy: boolean;
-  onUpload: (typeId: string, event: ChangeEvent<HTMLInputElement>) => void;
+  onUpload: (typeId: string, file: File) => void;
   onRemove: (attachment: Attachment) => void;
 }
 
 /**
- * Grupo de anexos de um mesmo tipo de documento.
+ * Grupo de anexos de um mesmo tipo de documento, com área de arrastar e soltar.
  */
 export default function AttachmentGroup({
   type,
@@ -38,16 +37,27 @@ export default function AttachmentGroup({
             {type.accept.join(' · ')}
           </p>
         </div>
-        <FileUploaderButton
-          id={`anexo-${type.id}-${serviceId}`}
-          labelText={upload ? 'Enviando…' : 'Anexar'}
-          buttonKind="tertiary"
-          size="sm"
-          accept={type.accept}
-          disabled={busy}
-          onChange={(event) => onUpload(type.id, event)}
-        />
       </div>
+
+      <FileUploaderDropContainer
+        id={`anexo-${type.id}-${serviceId}`}
+        className="attachment-group__drop"
+        labelText={
+          upload
+            ? 'Enviando…'
+            : 'Arraste um arquivo aqui ou clique para anexar'
+        }
+        accept={type.accept}
+        multiple={false}
+        disabled={busy}
+        onAddFiles={(_event, { addedFiles }) => {
+          const file = addedFiles && addedFiles[0];
+
+          if (file) {
+            onUpload(type.id, file);
+          }
+        }}
+      />
 
       {upload && <AttachmentUploadProgress upload={upload} />}
 

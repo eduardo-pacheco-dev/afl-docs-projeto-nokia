@@ -1,4 +1,4 @@
-import { useEffect, useState, type ChangeEvent } from 'react';
+import { useEffect, useState } from 'react';
 import { Tile } from '@carbon/react';
 import { Attachment } from '@carbon/icons-react';
 import { api } from '../../api';
@@ -39,17 +39,7 @@ export default function AttachmentsSection({
     }
   }, [upload]);
 
-  const handleUpload = async (
-    tipo: string,
-    event: ChangeEvent<HTMLInputElement>
-  ) => {
-    const input = event.target;
-    const file = input.files && input.files[0];
-
-    if (!file) {
-      return;
-    }
-
+  const handleUpload = async (tipo: string, file: File) => {
     setFeedback(null);
 
     if (file.size > ATTACHMENT_MAX_BYTES) {
@@ -58,7 +48,6 @@ export default function AttachmentsSection({
         title: 'Arquivo muito grande',
         subtitle: `Cada anexo pode ter no máximo ${ATTACHMENT_MAX_LABEL}.`,
       });
-      input.value = '';
       return;
     }
 
@@ -91,8 +80,6 @@ export default function AttachmentsSection({
           'Tente novamente em alguns instantes.'
         ),
       });
-    } finally {
-      input.value = '';
     }
   };
 

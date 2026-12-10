@@ -9,11 +9,12 @@ CRUD de serviços feito com **React + TypeScript + Vite**, publicado como **web 
 - **Importação em massa por planilha** (Excel/CSV): cria serviços novos e **atualiza pelo OC** quando ele já existe.
 - **Exportação em Excel**: baixa todos os serviços no mesmo formato do modelo de importação, com as colunas do checklist, permitindo reimportar o arquivo.
 - Cabeçalho com o **avatar e o e-mail** do usuário logado (`Session.getActiveUser`).
+- Página de **Atividades** com as movimentações de todos os serviços: conclusões do checklist e **anexos adicionados** (com link para o arquivo). Mostra classificação (categoria/projeto), situação (concluída, pendente, atrasada ou anexo), data e datas planejadas (baseline), com busca, **filtro múltiplo por etapa**, **filtro por período/data** (hoje, 7/30 dias, mês ou intervalo personalizado), ordenação por coluna e paginação.
 - Criação e edição em modal com três etapas: **Informações gerais**, **Responsáveis e site** e **Identificadores**.
 - Página de **Configurações** para gerenciar categorias, status, criticidades, projetos, responsáveis, responsáveis técnicos, responsáveis analistas e as tarefas do checklist, com arrastar e soltar, edição inline e SLA por tarefa.
 - Página de **detalhes do serviço** com todas as informações, responsáveis, site, identificadores, datas e ações de editar/excluir.
 - **Edição por seção** na página de detalhes: descrição, identificadores, site e detentora, localização e responsáveis abrem um **modal com apenas os campos da seção**, sem usar o formulário completo.
-- Seção de **anexos** no detalhe do serviço com upload para o Google Drive, organizada por tipo: **TSSR**, **DOC-D**, **DWG**, **Nota Fiscal**, **FAM Entrega**, **FAM Instalação** e **FAM Panorâmica**.
+- Seção de **anexos** no detalhe do serviço com upload para o Google Drive por seleção ou **arrastar e soltar** (drag and drop), organizada por tipo: **TSSR**, **DOC-D**, **DWG**, **Nota Fiscal**, **FAM Entrega**, **FAM Instalação** e **FAM Panorâmica**.
 - Campos de **latitude** e **longitude** no cadastro, aceitando decimal ou graus, e seção de **mapa** na página de detalhes com link para abrir no Google Maps.
 - A página de detalhes mostra as coordenadas em **decimal e em graus, minutos e segundos**.
 - **Checklist** por serviço em formato de **timeline**, com as tarefas **MOS**, **Instalação** e **RFA**, incluindo SLA, progresso e data de conclusão.

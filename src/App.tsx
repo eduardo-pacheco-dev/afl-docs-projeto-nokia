@@ -13,6 +13,7 @@ import type {
 import { getErrorMessage } from './utils';
 import AppShell from './components/templates/AppShell';
 import ServicesPage from './pages/ServicesPage';
+import ActivitiesPage from './pages/ActivitiesPage';
 import ServiceDetailsPage from './pages/ServiceDetailsPage';
 import ConfigurationPage from './pages/ConfigurationPage';
 import ServiceFormModal from './components/organisms/ServiceFormModal';
@@ -27,6 +28,10 @@ function getRouteFromHash(): AppRoute {
 
   if (hash === 'configuracoes') {
     return { view: 'config', serviceId: null };
+  }
+
+  if (hash === 'atividades') {
+    return { view: 'activities', serviceId: null };
   }
 
   if (hash.startsWith('servicos/')) {
@@ -154,7 +159,9 @@ export default function App() {
       const hash =
         nextView === 'config'
           ? '#/configuracoes'
-          : nextView === 'details'
+          : nextView === 'activities'
+            ? '#/atividades'
+            : nextView === 'details'
             ? `#/servicos/${encodeURIComponent(serviceId || '')}`
             : '#/servicos';
 
@@ -330,6 +337,8 @@ export default function App() {
             onDelete={openDelete}
             onServiceUpdated={handleServiceUpdated}
           />
+        ) : view === 'activities' ? (
+          <ActivitiesPage config={config} />
         ) : (
           <ConfigurationPage
             config={config}

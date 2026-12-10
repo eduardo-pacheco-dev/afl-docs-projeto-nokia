@@ -155,6 +155,30 @@ body {
   flex: 1 1 18rem;
 }
 
+.activities-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: spacing.$spacing-04;
+  padding: 0 spacing.$spacing-05 spacing.$spacing-05;
+}
+
+.activities-toolbar .cds--search {
+  flex: 1 1 18rem;
+}
+
+.activities-filter {
+  min-inline-size: 11rem;
+}
+
+.activities-empty {
+  @include type.type-style('body-01');
+
+  margin: 0;
+  padding: spacing.$spacing-05;
+  color: colors.$gray-70;
+}
+
 .view-switcher {
   flex-shrink: 0;
   inline-size: 7.5rem;
@@ -1287,6 +1311,15 @@ body {
 
 .attachment-group__header > .cds--btn {
   flex-shrink: 0;
+}
+
+.attachment-group__drop {
+  margin-block-end: spacing.$spacing-03;
+}
+
+.attachment-group__drop .cds--file__drop-container {
+  min-block-size: 5rem;
+  padding: spacing.$spacing-04;
 }
 
 .attachment-upload {

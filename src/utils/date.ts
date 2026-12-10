@@ -68,6 +68,27 @@ export function addBusinessDays(date: Date, amount: number): Date {
   return result;
 }
 
+/**
+ * Soma (ou subtrai) dias de calendário a uma data AAAA-MM-DD.
+ */
+export function addDaysIso(value: string, days: number): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value || ''));
+
+  if (!match) {
+    return '';
+  }
+
+  const date = new Date(
+    Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]))
+  );
+
+  date.setUTCDate(date.getUTCDate() + days);
+
+  return `${date.getUTCFullYear()}-${pad2(date.getUTCMonth() + 1)}-${pad2(
+    date.getUTCDate()
+  )}`;
+}
+
 export function todayIso(): string {
   const now = new Date();
   return `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(
