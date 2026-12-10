@@ -113,11 +113,14 @@ Se a planilha for apagada ou o ID ficar inacessível, uma nova planilha é criad
 
 ### Escopos
 
-O `appsscript.json` declara o escopo:
+O `appsscript.json` declara os escopos:
 
 ```json
-"https://www.googleapis.com/auth/spreadsheets"
+"https://www.googleapis.com/auth/spreadsheets",
+"https://www.googleapis.com/auth/drive"
 ```
+
+O escopo `drive` (e não `drive.file`) é necessário porque `DriveApp.getFoldersByName` procura a pasta de anexos em todo o Drive. O escopo `drive.file` só dá acesso aos arquivos criados pelo próprio script, o que faz a busca por nome falhar com *"As permissões especificadas não são suficientes para chamar DriveApp.getFoldersByName"*.
 
 ## API do backend
 
@@ -286,12 +289,12 @@ A seção **Anexos** da página de detalhes permite enviar arquivos para três t
 - O limite é de **40 MB por arquivo**, com barra de progresso durante a leitura e o envio. No modo de desenvolvimento (`localStorage`) o limite permanece em 2 MB.
 - Arquivos próximos do limite podem esbarrar no limite de payload do `google.script.run` (50 MB já considerando a codificação base64).
 - Remover um anexo envia o arquivo para a lixeira do Drive e atualiza a planilha.
-- O escopo `https://www.googleapis.com/auth/drive.file` foi adicionado ao `server/appsscript.json`. Na primeira execução após a atualização, o Apps Script pode solicitar autorização do Drive. Se o upload retornar erro de permissão, abra o editor do Apps Script, execute qualquer função e aceite a autorização do Drive.
+- O escopo `https://www.googleapis.com/auth/drive` está declarado no `server/appsscript.json`. Na primeira execução após a atualização, o Apps Script solicita autorização do Drive. Se o upload retornar erro de permissão, faça o push, abra o editor do Apps Script, execute qualquer função e aceite a autorização do Drive; em seguida crie uma nova versão/implantação.
 
-### Implantação atual (v1.19.0)
+### Implantação atual (v1.20.0)
 
-- **Versão da implantação:** `v1.19.0`
-- **Versão interna do script:** `39`
+- **Versão da implantação:** `v1.20.0` — gráfico de Gantt e escopo `drive` para os anexos
+- **Versão interna do script:** `40`
 - **Deployment ID:** `AKfycbzyrjMrCakubyUiiJ6D9TAHhQN9pPMAH2HJwXkVIV5BqIttyOtRx649JqgSKpeEWg`
 - **URL do web app:**  
   https://script.google.com/a/macros/aflengenharia.com/s/AKfycbzyrjMrCakubyUiiJ6D9TAHhQN9pPMAH2HJwXkVIV5BqIttyOtRx649JqgSKpeEWg/exec
