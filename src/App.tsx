@@ -47,6 +47,14 @@ export default function App() {
   const [config, setConfig] = useState<AppConfig>(DEFAULT_CONFIG);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
+  const [userEmail, setUserEmail] = useState('');
+
+  useEffect(() => {
+    api
+      .obterUsuario()
+      .then((usuario) => setUserEmail(usuario.email || ''))
+      .catch(() => setUserEmail(''));
+  }, []);
 
   const [notice, setNotice] = useState<Feedback | null>(null);
 
@@ -294,14 +302,7 @@ export default function App() {
 
   return (
     <>
-      <AppShell
-        view={view}
-        loading={loading}
-        onRefresh={() => {
-          void refresh();
-        }}
-        onNavigate={navigate}
-      >
+      <AppShell view={view} userEmail={userEmail} onNavigate={navigate}>
         {view === 'services' ? (
           <ServicesPage
             services={services}

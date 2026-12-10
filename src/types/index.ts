@@ -1,3 +1,7 @@
+export interface CurrentUser {
+  email: string;
+}
+
 export type FeedbackKind = 'error' | 'info' | 'success' | 'warning';
 
 export interface Feedback {

@@ -10,13 +10,12 @@ import {
   SkipToContent,
   Theme,
 } from '@carbon/react';
-import { ArrowLeft, Renew, Settings } from '@carbon/icons-react';
+import { ArrowLeft, UserAvatar } from '@carbon/icons-react';
 import type { RouteView } from '../../types';
 
 export interface AppShellProps {
   view: RouteView;
-  loading: boolean;
-  onRefresh: () => void;
+  userEmail: string;
   onNavigate: (view: RouteView, serviceId?: string | null) => void;
   children: ReactNode;
 }
@@ -26,8 +25,7 @@ export interface AppShellProps {
  */
 export default function AppShell({
   view,
-  loading,
-  onRefresh,
+  userEmail,
   onNavigate,
   children,
 }: AppShellProps) {
@@ -56,23 +54,7 @@ export default function AppShell({
             </HeaderMenuItem>
           </HeaderNavigation>
           <HeaderGlobalBar>
-            {view === 'services' ? (
-              <>
-                <HeaderGlobalAction
-                  aria-label="Atualizar serviços"
-                  onClick={loading ? undefined : onRefresh}
-                  aria-disabled={loading}
-                >
-                  <Renew />
-                </HeaderGlobalAction>
-                <HeaderGlobalAction
-                  aria-label="Abrir configurações"
-                  onClick={() => onNavigate('config')}
-                >
-                  <Settings />
-                </HeaderGlobalAction>
-              </>
-            ) : (
+            {view !== 'services' && (
               <HeaderGlobalAction
                 aria-label="Voltar para serviços"
                 onClick={() => onNavigate('services')}
@@ -80,6 +62,14 @@ export default function AppShell({
                 <ArrowLeft />
               </HeaderGlobalAction>
             )}
+
+            <div
+              className="app-user"
+              title={userEmail || 'Usuário'}
+            >
+              <UserAvatar size={24} className="app-user__avatar" />
+              <span className="app-user__email">{userEmail || '—'}</span>
+            </div>
           </HeaderGlobalBar>
         </Header>
       </Theme>

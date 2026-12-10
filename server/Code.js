@@ -227,6 +227,15 @@ function obterServico(id) {
 }
 
 /**
+ * Retorna o usuário que está usando o aplicativo.
+ *
+ * @return {{ email: string }}
+ */
+function obterUsuarioAtual() {
+  return { email: obterEmailUsuario_() };
+}
+
+/**
  * Retorna as opções configuráveis do catálogo.
  *
  * @return {{ categorias: string[], status: string[], criticidades: string[] }}

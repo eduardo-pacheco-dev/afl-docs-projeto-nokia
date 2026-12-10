@@ -2,6 +2,7 @@ import { mockApi } from './mockApi';
 import type {
   AppConfig,
   CommentPayload,
+  CurrentUser,
   FilePayload,
   ImportResult,
   ImportRow,
@@ -65,6 +66,12 @@ export const api = {
     return isAppsScript
       ? callAppsScript<Service[]>('exportarServicos')
       : mockApi.exportar();
+  },
+
+  obterUsuario(): Promise<CurrentUser> {
+    return isAppsScript
+      ? callAppsScript<CurrentUser>('obterUsuarioAtual')
+      : mockApi.obterUsuario();
   },
 
   obterConfiguracoes(): Promise<AppConfig> {

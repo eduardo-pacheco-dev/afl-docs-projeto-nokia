@@ -18,6 +18,7 @@ import {
 import type {
   AppConfig,
   Comment,
+  CurrentUser,
   FilePayload,
   ImportChecklistItem,
   ImportResult,
@@ -468,6 +469,10 @@ function serviceIndex(services: Service[], id: string): number {
 }
 
 export const mockApi = {
+  async obterUsuario(): Promise<CurrentUser> {
+    return delay({ email: MOCK_USER_EMAIL });
+  },
+
   async obterConfiguracoes(): Promise<AppConfig> {
     const config = cloneConfig(readConfig());
     const services = read();

@@ -88,6 +88,28 @@ body {
   margin-inline-start: auto;
 }
 
+.app-user {
+  display: flex;
+  align-items: center;
+  gap: spacing.$spacing-03;
+  max-inline-size: 20rem;
+  padding-inline: spacing.$spacing-05;
+  color: var(--cds-text-primary);
+}
+
+.app-user__avatar {
+  flex-shrink: 0;
+  fill: currentColor;
+}
+
+.app-user__email {
+  @include type.type-style('label-01');
+
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .app-notice {
   margin-block-end: spacing.$spacing-05;
 }

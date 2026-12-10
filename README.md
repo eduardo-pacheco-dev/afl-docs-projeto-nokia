@@ -8,6 +8,7 @@ CRUD de serviços feito com **React + TypeScript + Vite**, publicado como **web 
 - **Kanban por etapa do checklist**: cada coluna é uma tarefa do checklist e o serviço aparece na coluna da primeira tarefa pendente; quem concluiu tudo vai para a coluna **Concluído**.
 - **Importação em massa por planilha** (Excel/CSV): cria serviços novos e **atualiza pelo OC** quando ele já existe.
 - **Exportação em Excel**: baixa todos os serviços no mesmo formato do modelo de importação, com as colunas do checklist, permitindo reimportar o arquivo.
+- Cabeçalho com o **avatar e o e-mail** do usuário logado (`Session.getActiveUser`).
 - Criação e edição em modal com três etapas: **Informações gerais**, **Responsáveis e site** e **Identificadores**.
 - Página de **Configurações** para gerenciar categorias, status, criticidades, projetos, responsáveis, responsáveis técnicos, responsáveis analistas e as tarefas do checklist, com arrastar e soltar, edição inline e SLA por tarefa.
 - Página de **detalhes do serviço** com todas as informações, responsáveis, site, identificadores, datas e ações de editar/excluir.
@@ -131,6 +132,7 @@ O escopo `drive` (e não `drive.file`) é necessário porque `DriveApp.getFolder
 | --- | --- |
 | `listarServicos()` | Retorna todos os serviços ordenados por nome, apenas com o **resumo** e o checklist (progresso). Anexos, rejeições e comentários não são lidos. |
 | `obterServico(id)` | Retorna um serviço completo, com anexos, checklist, rejeições e comentários. |
+| `obterUsuarioAtual()` | Retorna o e-mail do usuário logado. |
 | `obterConfiguracoes()` | Retorna as categorias, status e criticidades configurados. |
 | `salvarConfiguracoes(config)` | Valida e persiste as opções, bloqueando a remoção de valores em uso. |
 | `criarServico(payload)` | Valida, cria o registro e retorna o serviço com `id` e datas. |
