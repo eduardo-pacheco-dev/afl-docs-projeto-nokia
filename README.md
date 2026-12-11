@@ -1,4 +1,4 @@
-# Gestão de Serviços
+# Rollout
 
 CRUD de serviços feito com **React + TypeScript + Vite**, publicado como **web app do Google Apps Script** e persistido em **Google Sheets**. A interface segue o **IBM Carbon Design System** (`@carbon/react`) com tipografia **IBM Plex Sans** embarcada no bundle. O frontend é organizado em **Atomic Design** (átomos, moléculas, organismos, templates e páginas).
 
@@ -112,7 +112,7 @@ Depois, no editor do Apps Script:
 
 Na primeira chamada ao backend, o script:
 
-1. Cria a planilha **Gestão de Serviços** (se o script estiver vinculado a uma planilha, usa a planilha ativa).
+1. Cria a planilha **Rollout** (se o script estiver vinculado a uma planilha, usa a planilha ativa).
 2. Cria/formatar a aba `Servicos`.
 3. Guarda o ID da planilha em `PropertiesService` (`GESTAO_SERVICOS_SPREADSHEET_ID`).
 
@@ -275,7 +275,7 @@ Cada serviço pode ter vários comentários, exibidos abaixo das rejeições na 
 
 A seção **Anexos** da página de detalhes permite enviar arquivos para sete tipos: **TSSR**, **DOC-D**, **DWG**, **Nota Fiscal**, **FAM Entrega**, **FAM Instalação** e **FAM Panorâmica**. Cada serviço pode ter vários arquivos do mesmo tipo. Todos os tipos aceitam **PDF**, **Word** e **Excel**; o tipo **DWG** aceita também arquivos `.dwg` e `.dxf`.
 
-- Os arquivos são gravados no Drive na pasta `Gestão de Serviços - Anexos`, dentro de uma subpasta por serviço no formato `Nome - AFL Code - OC [id]` (o AFL Code e a OC só aparecem quando preenchidos). O `[id]` no final é o identificador do serviço e garante que a pasta continue sendo encontrada após renomear; pastas antigas no formato `Nome [id]` são renomeadas automaticamente no próximo upload.
+- Os arquivos são gravados no Drive na pasta `Rollout - Anexos`, dentro de uma subpasta por serviço no formato `Nome - AFL Code - OC [id]` (o AFL Code e a OC só aparecem quando preenchidos). O `[id]` no final é o identificador do serviço e garante que a pasta continue sendo encontrada após renomear; pastas antigas no formato `Nome [id]` são renomeadas automaticamente no próximo upload, e a pasta raiz antiga (`Gestão de Serviços - Anexos`) é renomeada para `Rollout - Anexos` na primeira utilização.
 - Os metadados (`id`, `servicoId`, `tipo`, `nome`, `url`, `tamanho`, `mimeType`, `criadoEm`) ficam na aba `Anexos`, uma linha por arquivo.
 - Os links são compartilhados com o domínio (`DOMAIN_WITH_LINK`) em modo leitura; se a política do domínio bloquear, o arquivo permanece acessível apenas para quem já tem permissão.
 - O limite é de **40 MB por arquivo**, com barra de progresso durante a leitura e o envio. No modo de desenvolvimento (`localStorage`) o limite permanece em 2 MB.
@@ -349,7 +349,7 @@ Ela cobre:
 
 ### Ambiente de teste no Google Apps Script
 
-O arquivo `server/Tests.js` é enviado junto com o projeto (`npm run gas:push`). Ele usa uma planilha separada, **Gestão de Serviços — TESTE**, e nunca altera a planilha de produção.
+O arquivo `server/Tests.js` é enviado junto com o projeto (`npm run gas:push`). Ele usa uma planilha separada, **Rollout - TESTE**, e nunca altera a planilha de produção.
 
 Neste ambiente, a planilha de teste já foi provisionada. O ID fica em `server/TestEnvironment.js`, que é gerado por ambiente e ignorado pelo Git. Se esse arquivo não existir em outro clone, `configurarAmbienteTeste()` cria uma nova planilha automaticamente.
 

@@ -131,7 +131,8 @@ const ANEXO_TIPOS = [
   'FAM-INSTALACAO',
   'FAM-PANORAMICA',
 ];
-const ANEXO_FOLDER_NAME = 'Gestão de Serviços - Anexos';
+const ANEXO_FOLDER_NAME = 'Rollout - Anexos';
+const ANEXO_FOLDER_NAME_LEGADO = 'Gestão de Serviços - Anexos';
 const ANEXO_MAX_BYTES = 40 * 1024 * 1024;
 
 const CATEGORIAS = [
@@ -152,7 +153,7 @@ const TIMES_AVALIACAO = ['DEC', 'AFL'];
  */
 function doGet() {
   return HtmlService.createHtmlOutputFromFile('Index')
-    .setTitle('Gestão de Serviços')
+    .setTitle('Rollout')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
@@ -1379,13 +1380,38 @@ function normalizarChecklistComItens_(itens, value) {
  * @return {GoogleAppsScript.Drive.Folder}
  */
 function getAnexosRootFolder_() {
+  const pasta = buscarPastaAnexos_();
+
+  if (pasta) {
+    return pasta;
+  }
+
+  return DriveApp.createFolder(ANEXO_FOLDER_NAME);
+}
+
+/**
+ * Localiza a pasta raiz de anexos, aceitando o nome antigo e renomeando-o
+ * para o nome atual quando necessário.
+ *
+ * @return {GoogleAppsScript.Drive.Folder|null}
+ */
+function buscarPastaAnexos_() {
   const folders = DriveApp.getFoldersByName(ANEXO_FOLDER_NAME);
 
   if (folders.hasNext()) {
     return folders.next();
   }
 
-  return DriveApp.createFolder(ANEXO_FOLDER_NAME);
+  const legadas = DriveApp.getFoldersByName(ANEXO_FOLDER_NAME_LEGADO);
+
+  if (legadas.hasNext()) {
+    const pasta = legadas.next();
+
+    pasta.setName(ANEXO_FOLDER_NAME);
+    return pasta;
+  }
+
+  return null;
 }
 
 /**
@@ -1468,14 +1494,14 @@ function descartarAnexos_(service) {
   });
 
   try {
-    const folders = DriveApp.getFoldersByName(ANEXO_FOLDER_NAME);
+    const raiz = buscarPastaAnexos_();
 
-    if (!folders.hasNext()) {
+    if (!raiz) {
       return;
     }
 
     const sufixo = `[${service.id}]`;
-    const subpastas = folders.next().getFolders();
+    const subpastas = raiz.getFolders();
 
     while (subpastas.hasNext()) {
       const folder = subpastas.next();
@@ -1522,7 +1548,7 @@ function getSpreadsheet_() {
     return active;
   }
 
-  const spreadsheet = SpreadsheetApp.create('Gestão de Serviços');
+  const spreadsheet = SpreadsheetApp.create('Rollout');
   const defaultSheet = spreadsheet.getSheets()[0];
   if (defaultSheet) {
     defaultSheet.setName(SHEET_NAME);

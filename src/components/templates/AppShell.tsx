@@ -32,10 +32,10 @@ export default function AppShell({
   return (
     <>
       <Theme theme="g100">
-        <Header aria-label="Gestão de Serviços">
+        <Header aria-label="Rollout">
           <SkipToContent />
           <HeaderName href="#/servicos" prefix="">
-            Gestão de Serviços
+            Rollout
           </HeaderName>
           <HeaderNavigation aria-label="Navegação principal">
             <HeaderMenuItem

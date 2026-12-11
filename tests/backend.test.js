@@ -1171,7 +1171,7 @@ test('exclui os anexos do Drive ao excluir o serviço', () => {
 
   const pastas = gas.driveApp.rootFolders;
   assert.equal(pastas.length, 1);
-  assert.equal(pastas[0].getName(), 'Gestão de Serviços - Anexos');
+  assert.equal(pastas[0].getName(), 'Rollout - Anexos');
   assert.equal(pastas[0].folders[0].trashed, true);
 });
 

@@ -249,6 +249,7 @@ function buildAttachmentsSheet(services: Service[]) {
 
 const SITE_HEADERS = [
   'AFL Code',
+  'OC',
   'Site Id',
   'End Id',
   'Projeto',
@@ -273,6 +274,7 @@ export function exportSites(services: Service[]): void {
 
     return [
       service.aflCode || '',
+      service.oc || '',
       service.siteId || '',
       service.endId || '',
       service.projeto || '',
@@ -320,6 +322,7 @@ export function exportSites(services: Service[]): void {
 
   sheet['!cols'] = [
     { wch: 18 },
+    { wch: 16 },
     { wch: 18 },
     { wch: 18 },
     { wch: 24 },
@@ -341,7 +344,7 @@ export function exportSites(services: Service[]): void {
   workbook.Props = {
     Title: 'Sites e OS',
     Subject: 'Catálogo de serviços',
-    Author: 'Gestão de Serviços',
+    Author: 'Rollout',
   };
 
   utils.book_append_sheet(workbook, sheet, 'Sites');
@@ -439,7 +442,7 @@ export function exportActivities(rows: ActivityRow[]): void {
   workbook.Props = {
     Title: 'Atividades',
     Subject: 'Movimentações do checklist',
-    Author: 'Gestão de Serviços',
+    Author: 'Rollout',
   };
 
   utils.book_append_sheet(workbook, sheet, 'Atividades');
@@ -485,9 +488,7 @@ export function exportAcceptance(
           return 'Pendente';
         }
 
-        return tarefa.concluidoEm
-          ? `Concluída em ${formatDate(tarefa.concluidoEm)}`
-          : 'Concluída';
+        return tarefa.concluidoEm ? formatDate(tarefa.concluidoEm) : '';
       }),
       resumo.concluidas,
       resumo.total,
@@ -550,7 +551,7 @@ export function exportAcceptance(
   workbook.Props = {
     Title: 'Aceitação',
     Subject: 'Catálogo de serviços',
-    Author: 'Gestão de Serviços',
+    Author: 'Rollout',
   };
 
   utils.book_append_sheet(workbook, sheet, 'Aceitação');
@@ -593,7 +594,7 @@ export function exportServices(
   workbook.Props = {
     Title: 'Serviços',
     Subject: 'Catálogo de serviços',
-    Author: 'Gestão de Serviços',
+    Author: 'Rollout',
   };
 
   utils.book_append_sheet(workbook, sheet, 'Serviços');
@@ -619,7 +620,7 @@ export function downloadImportTemplate(
   workbook.Props = {
     Title: 'Modelo de importação de serviços',
     Subject: 'Catálogo de serviços',
-    Author: 'Gestão de Serviços',
+    Author: 'Rollout',
   };
 
   utils.book_append_sheet(

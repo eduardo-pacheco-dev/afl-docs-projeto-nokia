@@ -11,7 +11,7 @@
  *   3. Opcionalmente executar limparAmbienteTeste()
  */
 
-const TEST_SPREADSHEET_NAME = 'Gestão de Serviços — TESTE';
+const TEST_SPREADSHEET_NAME = 'Rollout - TESTE';
 
 /**
  * Cria (ou reutiliza) a planilha de teste e limpa os dados de teste.
