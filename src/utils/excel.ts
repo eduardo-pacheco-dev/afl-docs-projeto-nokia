@@ -1,5 +1,8 @@
 import { read, utils, writeFile } from 'xlsx-js-style';
 import { ATTACHMENT_TYPES } from '../constants';
+import { acceptanceSummary } from '../domain/acceptance';
+import { normalizeServiceChecklist } from '../domain/checklist';
+import type { ActivityRow } from '../domain/activities';
 import {
   FIXED_TEMPLATE_HEADERS,
   getTemplateHeaders,
@@ -7,7 +10,12 @@ import {
 } from '../domain/import';
 import type { ChecklistItemConfig, Service } from '../types';
 import { todayIso } from './date';
-import { formatDate, formatFileSize } from './format';
+import {
+  formatDate,
+  formatDateOnly,
+  formatDateTime,
+  formatFileSize,
+} from './format';
 
 export interface SpreadsheetData {
   header: unknown[];
@@ -338,6 +346,215 @@ export function exportSites(services: Service[]): void {
 
   utils.book_append_sheet(workbook, sheet, 'Sites');
   writeFile(workbook, `sites-os-${todayIso()}.xlsx`);
+}
+
+const ACTIVITY_HEADERS = [
+  'Serviço',
+  'Classificação',
+  'Etapa',
+  'Situação',
+  'Data',
+  'Início previsto',
+  'Fim previsto',
+];
+const ACTIVITY_STATUS_COLUMN = ACTIVITY_HEADERS.indexOf('Situação');
+
+function activitySituation(row: ActivityRow): string {
+  if (row.kind === 'anexo') {
+    return 'Anexo';
+  }
+  if (row.concluido) {
+    return 'Concluída';
+  }
+  if (row.atrasada) {
+    return 'Atrasada';
+  }
+
+  return 'Pendente';
+}
+
+/**
+ * Exporta as movimentações do checklist e anexos em uma planilha Excel.
+ */
+export function exportActivities(rows: ActivityRow[]): void {
+  const data = rows.map((row) => [
+    row.servicoNome,
+    `${row.categoria}${row.projeto ? ` · ${row.projeto}` : ''}`,
+    row.tarefaLabel,
+    activitySituation(row),
+    row.concluido ? formatDateTime(row.concluidoEm) : '',
+    formatDateOnly(row.planejadoInicio),
+    formatDateOnly(row.planejadoFim),
+  ]);
+  const sheet = utils.aoa_to_sheet([ACTIVITY_HEADERS, ...data]);
+
+  ACTIVITY_HEADERS.forEach((header, column) => {
+    const cell = sheet[utils.encode_cell({ r: 0, c: column })];
+
+    if (cell) {
+      cell.s = headerStyle(header);
+    }
+  });
+
+  const cores: Record<string, { texto: string; fundo: string }> = {
+    'Concluída': { texto: '0E6027', fundo: 'DEFBE6' },
+    'Atrasada': { texto: 'A2191F', fundo: 'FFF1F1' },
+    'Pendente': { texto: '525252', fundo: 'F4F4F4' },
+    'Anexo': { texto: '0043CE', fundo: 'EDF5FF' },
+  };
+
+  rows.forEach((row, index) => {
+    const cell = sheet[
+      utils.encode_cell({ r: index + 1, c: ACTIVITY_STATUS_COLUMN })
+    ];
+    const cor = cores[activitySituation(row)];
+
+    if (cell && cor) {
+      cell.s = {
+        font: { bold: true, color: { rgb: cor.texto } },
+        fill: { patternType: 'solid', fgColor: { rgb: cor.fundo } },
+        alignment: { vertical: 'center', horizontal: 'center' },
+      };
+    }
+  });
+
+  sheet['!cols'] = [
+    { wch: 32 },
+    { wch: 28 },
+    { wch: 28 },
+    { wch: 14 },
+    { wch: 20 },
+    { wch: 16 },
+    { wch: 16 },
+  ];
+  sheet['!rows'] = [{ hpt: 28 }];
+  sheet['!autofilter'] = {
+    ref: `A1:${utils.encode_col(ACTIVITY_HEADERS.length - 1)}${
+      data.length + 1
+    }`,
+  };
+
+  const workbook = utils.book_new();
+
+  workbook.Props = {
+    Title: 'Atividades',
+    Subject: 'Movimentações do checklist',
+    Author: 'Gestão de Serviços',
+  };
+
+  utils.book_append_sheet(workbook, sheet, 'Atividades');
+  writeFile(workbook, `atividades-${todayIso()}.xlsx`);
+}
+
+/**
+ * Exporta a lista de aceitação (checklist totalmente concluído) em Excel,
+ * com uma coluna por tarefa do checklist.
+ */
+export function exportAcceptance(
+  services: Service[],
+  checklist: ChecklistItemConfig[] = []
+): void {
+  const headers = [
+    'AFL Code',
+    'Site Id',
+    'End Id',
+    'Projeto',
+    'ROM',
+    ...checklist.map((item) => item.label),
+    'Tarefas concluídas',
+    'Total de tarefas',
+    'Aceitação',
+  ];
+  const statusColumn = headers.indexOf('Aceitação');
+
+  const rows = services.map((service) => {
+    const resumo = acceptanceSummary(service);
+    const itens = normalizeServiceChecklist(service.checklist, { checklist });
+    const porId = new Map(itens.map((item) => [item.id, item]));
+
+    return [
+      service.aflCode || '',
+      service.siteId || '',
+      service.endId || '',
+      service.projeto || '',
+      service.rom || '',
+      ...checklist.map((item) => {
+        const tarefa = porId.get(item.id);
+
+        if (!tarefa || !tarefa.concluido) {
+          return 'Pendente';
+        }
+
+        return tarefa.concluidoEm
+          ? `Concluída em ${formatDate(tarefa.concluidoEm)}`
+          : 'Concluída';
+      }),
+      resumo.concluidas,
+      resumo.total,
+      resumo.aceito ? 'Concluída' : 'Pendente',
+      resumo.aceito,
+    ];
+  });
+  const sheet = utils.aoa_to_sheet([
+    headers,
+    ...rows.map((row) => row.slice(0, headers.length)),
+  ]);
+
+  headers.forEach((header, column) => {
+    const cell = sheet[utils.encode_cell({ r: 0, c: column })];
+
+    if (cell) {
+      cell.s = headerStyle(header);
+    }
+  });
+
+  rows.forEach((row, index) => {
+    const cell = sheet[
+      utils.encode_cell({ r: index + 1, c: statusColumn })
+    ];
+    const aceito = Boolean(row[row.length - 1]);
+
+    if (cell) {
+      cell.s = {
+        font: {
+          bold: true,
+          color: { rgb: aceito ? '0E6027' : '525252' },
+        },
+        fill: {
+          patternType: 'solid',
+          fgColor: { rgb: aceito ? 'DEFBE6' : 'F4F4F4' },
+        },
+        alignment: { vertical: 'center', horizontal: 'center' },
+      };
+    }
+  });
+
+  sheet['!cols'] = [
+    { wch: 18 },
+    { wch: 18 },
+    { wch: 18 },
+    { wch: 24 },
+    { wch: 16 },
+    ...checklist.map(() => ({ wch: 24 })),
+    { wch: 18 },
+    { wch: 16 },
+    { wch: 14 },
+  ];
+  sheet['!rows'] = [{ hpt: 28 }];
+  sheet['!autofilter'] = {
+    ref: `A1:${utils.encode_col(headers.length - 1)}${rows.length + 1}`,
+  };
+
+  const workbook = utils.book_new();
+
+  workbook.Props = {
+    Title: 'Aceitação',
+    Subject: 'Catálogo de serviços',
+    Author: 'Gestão de Serviços',
+  };
+
+  utils.book_append_sheet(workbook, sheet, 'Aceitação');
+  writeFile(workbook, `aceitacao-${todayIso()}.xlsx`);
 }
 
 /**

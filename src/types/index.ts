@@ -175,6 +175,7 @@ export type RouteView =
   | 'details'
   | 'activities'
   | 'sites'
+  | 'acceptance'
   | 'config';
 
 export interface AppRoute {

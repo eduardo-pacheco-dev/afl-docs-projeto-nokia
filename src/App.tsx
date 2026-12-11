@@ -13,6 +13,7 @@ import type {
 import { getErrorMessage } from './utils';
 import AppShell from './components/templates/AppShell';
 import ServicesPage from './pages/ServicesPage';
+import AcceptancePage from './pages/AcceptancePage';
 import ActivitiesPage from './pages/ActivitiesPage';
 import SitesPage from './pages/SitesPage';
 import ServiceDetailsPage from './pages/ServiceDetailsPage';
@@ -37,6 +38,10 @@ function getRouteFromHash(): AppRoute {
 
   if (hash === 'sites') {
     return { view: 'sites', serviceId: null };
+  }
+
+  if (hash === 'aceitacao') {
+    return { view: 'acceptance', serviceId: null };
   }
 
   if (hash.startsWith('servicos/')) {
@@ -168,7 +173,9 @@ export default function App() {
             ? '#/atividades'
             : nextView === 'sites'
               ? '#/sites'
-              : nextView === 'details'
+              : nextView === 'acceptance'
+                ? '#/aceitacao'
+                : nextView === 'details'
             ? `#/servicos/${encodeURIComponent(serviceId || '')}`
             : '#/servicos';
 
@@ -348,6 +355,8 @@ export default function App() {
           <ActivitiesPage config={config} />
         ) : view === 'sites' ? (
           <SitesPage services={services} loading={loading} />
+        ) : view === 'acceptance' ? (
+          <AcceptancePage config={config} />
         ) : (
           <ConfigurationPage
             config={config}

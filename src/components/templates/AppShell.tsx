@@ -60,6 +60,13 @@ export default function AppShell({
               Sites e OS
             </HeaderMenuItem>
             <HeaderMenuItem
+              href="#/aceitacao"
+              isActive={view === 'acceptance'}
+              isCurrentPage={view === 'acceptance'}
+            >
+              Aceitação
+            </HeaderMenuItem>
+            <HeaderMenuItem
               href="#/configuracoes"
               isActive={view === 'config'}
               isCurrentPage={view === 'config'}

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Download } from '@carbon/icons-react';
 import {
   Button,
   Column,
@@ -24,6 +25,7 @@ import {
 import { api } from '../api';
 import type { AppConfig, ChecklistItemConfig, Service } from '../types';
 import { buildActivities, type ActivityRow } from '../domain/activities';
+import { exportActivities } from '../utils/excel';
 import {
   addDaysIso,
   formatDateOnly,
@@ -298,7 +300,20 @@ export default function ActivitiesPage({ config }: ActivitiesPageProps) {
   return (
     <>
       <PageHeader>
-        <PageHeader.Content title="Atividades">
+        <PageHeader.Content
+          title="Atividades"
+          pageActions={
+            <Button
+              className="page-header-action"
+              kind="secondary"
+              renderIcon={Download}
+              disabled={sorted.length === 0}
+              onClick={() => exportActivities(sorted)}
+            >
+              Exportar Excel
+            </Button>
+          }
+        >
           <PageHeader.ContentText subtitle="Movimentações do checklist dos serviços, com datas de conclusão e prazos planejados." />
         </PageHeader.Content>
       </PageHeader>
