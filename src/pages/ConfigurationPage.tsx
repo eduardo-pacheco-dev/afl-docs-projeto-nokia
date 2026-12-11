@@ -31,7 +31,7 @@ export default function ConfigurationPage({
               kind="secondary"
               onClick={onBack}
             >
-              Voltar para serviços
+              Voltar para Rollout
             </Button>
           }
         >

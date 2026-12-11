@@ -32,10 +32,10 @@ export default function AppShell({
   return (
     <>
       <Theme theme="g100">
-        <Header aria-label="Rollout">
+        <Header aria-label="AFL Engenharia">
           <SkipToContent />
           <HeaderName href="#/servicos" prefix="">
-            Rollout
+            AFL Engenharia
           </HeaderName>
           <HeaderNavigation aria-label="Navegação principal">
             <HeaderMenuItem
@@ -43,7 +43,7 @@ export default function AppShell({
               isActive={view === 'services' || view === 'details'}
               isCurrentPage={view === 'services' || view === 'details'}
             >
-              Serviços
+              Rollout
             </HeaderMenuItem>
             <HeaderMenuItem
               href="#/atividades"
@@ -77,7 +77,7 @@ export default function AppShell({
           <HeaderGlobalBar>
             {view !== 'services' && (
               <HeaderGlobalAction
-                aria-label="Voltar para serviços"
+                aria-label="Voltar para Rollout"
                 onClick={() => onNavigate('services')}
               >
                 <ArrowLeft />

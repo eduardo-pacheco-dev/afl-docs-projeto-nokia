@@ -72,7 +72,7 @@ export default function ServicesPage({
     <>
       <PageHeader>
         <PageHeader.Content
-          title="Serviços"
+          title="Rollout"
           pageActions={
             <div className="page-header-actions">
               <Button
@@ -98,7 +98,7 @@ export default function ServicesPage({
             </div>
           }
         >
-          <PageHeader.ContentText subtitle="Cadastre, consulte e mantenha o catálogo de serviços da organização." />
+          <PageHeader.ContentText subtitle="Cadastre, consulte e mantenha o catálogo de rollouts da organização." />
         </PageHeader.Content>
       </PageHeader>
 

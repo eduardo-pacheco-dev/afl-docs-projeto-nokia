@@ -89,7 +89,7 @@ export default function ServiceDetailsPage({
             aria-label="Navegação de detalhes"
             noTrailingSlash
           >
-            <BreadcrumbItem href="#/servicos">Serviços</BreadcrumbItem>
+            <BreadcrumbItem href="#/servicos">Rollout</BreadcrumbItem>
             <BreadcrumbItem isCurrentPage>Detalhes</BreadcrumbItem>
           </Breadcrumb>
         </PageHeader.BreadcrumbBar>
@@ -180,7 +180,7 @@ export default function ServiceDetailsPage({
                   window.location.hash = '#/servicos';
                 }}
               >
-                Voltar para serviços
+                Voltar para Rollout
               </Button>
             </Tile>
           </Column>
