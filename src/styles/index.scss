@@ -324,6 +324,15 @@ body {
   overflow-wrap: anywhere;
 }
 
+.kanban-card__oc {
+  @include type.type-style('label-01');
+
+  margin: spacing.$spacing-02 0 0;
+  color: colors.$gray-90;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
 .kanban-card__tags {
   display: flex;
   flex-wrap: wrap;

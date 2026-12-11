@@ -8,6 +8,7 @@ CRUD de serviços feito com **React + TypeScript + Vite**, publicado como **web 
 - **Kanban por etapa do checklist**: cada coluna é uma tarefa do checklist e o serviço aparece na coluna da primeira tarefa pendente; quem concluiu tudo vai para a coluna **Concluído**. Cada coluna tem um menu ⋮ com **Exportar coluna (Excel)**, que baixa apenas os serviços daquela coluna, com checklist e anexos.
 - **Importação em massa por planilha** (Excel/CSV): cria serviços novos e **atualiza pelo OC** quando ele já existe.
 - **Exportação em Excel**: baixa todos os serviços no mesmo formato do modelo de importação, com as colunas do checklist, permitindo reimportar o arquivo.
+- Página de **Sites e OS** com uma tabela que mostra, por serviço, o Site Id e as OS FAM (Entrega, Instalação e Panorâmica), indicando **Com OS** ou **Sem OS**, com busca, filtro, ordenação, paginação e **exportação em Excel** com cabeçalho formatado.
 - Cabeçalho com o **avatar e o e-mail** do usuário logado (`Session.getActiveUser`).
 - Página de **Atividades** com as movimentações de todos os serviços: conclusões do checklist e **anexos adicionados** (com link para o arquivo). Mostra classificação (categoria/projeto), situação (concluída, pendente, atrasada ou anexo), data e datas planejadas (baseline), com busca, **filtro múltiplo por etapa**, **filtro por período/data** (hoje, 7/30 dias, mês ou intervalo personalizado), ordenação por coluna e paginação.
 - Criação e edição em modal com três etapas: **Informações gerais**, **Responsáveis e site** e **Identificadores**.

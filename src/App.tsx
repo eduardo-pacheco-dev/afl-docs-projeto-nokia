@@ -14,6 +14,7 @@ import { getErrorMessage } from './utils';
 import AppShell from './components/templates/AppShell';
 import ServicesPage from './pages/ServicesPage';
 import ActivitiesPage from './pages/ActivitiesPage';
+import SitesPage from './pages/SitesPage';
 import ServiceDetailsPage from './pages/ServiceDetailsPage';
 import ConfigurationPage from './pages/ConfigurationPage';
 import ServiceFormModal from './components/organisms/ServiceFormModal';
@@ -32,6 +33,10 @@ function getRouteFromHash(): AppRoute {
 
   if (hash === 'atividades') {
     return { view: 'activities', serviceId: null };
+  }
+
+  if (hash === 'sites') {
+    return { view: 'sites', serviceId: null };
   }
 
   if (hash.startsWith('servicos/')) {
@@ -161,7 +166,9 @@ export default function App() {
           ? '#/configuracoes'
           : nextView === 'activities'
             ? '#/atividades'
-            : nextView === 'details'
+            : nextView === 'sites'
+              ? '#/sites'
+              : nextView === 'details'
             ? `#/servicos/${encodeURIComponent(serviceId || '')}`
             : '#/servicos';
 
@@ -339,6 +346,8 @@ export default function App() {
           />
         ) : view === 'activities' ? (
           <ActivitiesPage config={config} />
+        ) : view === 'sites' ? (
+          <SitesPage services={services} loading={loading} />
         ) : (
           <ConfigurationPage
             config={config}

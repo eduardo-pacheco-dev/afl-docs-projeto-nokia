@@ -239,6 +239,107 @@ function buildAttachmentsSheet(services: Service[]) {
   return sheet;
 }
 
+const SITE_HEADERS = [
+  'AFL Code',
+  'Site Id',
+  'End Id',
+  'Projeto',
+  'ROM',
+  'OS FAM Entrega',
+  'OS FAM Instalação',
+  'OS FAM Panorâmica',
+  'Situação',
+];
+const SITE_STATUS_COLUMN = SITE_HEADERS.indexOf('Situação');
+
+/**
+ * Exporta a lista de sites com as OS FAM em uma planilha Excel formatada.
+ */
+export function exportSites(services: Service[]): void {
+  const rows = services.map((service) => {
+    const comOs = Boolean(
+      service.osFamEntrega ||
+        service.osFamInstalacao ||
+        service.osFamPanoramica
+    );
+
+    return [
+      service.aflCode || '',
+      service.siteId || '',
+      service.endId || '',
+      service.projeto || '',
+      service.rom || '',
+      service.osFamEntrega || '',
+      service.osFamInstalacao || '',
+      service.osFamPanoramica || '',
+      comOs ? 'Com OS' : 'Sem OS',
+      comOs,
+    ];
+  });
+  const sheet = utils.aoa_to_sheet([
+    SITE_HEADERS,
+    ...rows.map((row) => row.slice(0, SITE_HEADERS.length)),
+  ]);
+
+  SITE_HEADERS.forEach((header, column) => {
+    const cell = sheet[utils.encode_cell({ r: 0, c: column })];
+
+    if (cell) {
+      cell.s = headerStyle(header);
+    }
+  });
+
+  rows.forEach((row, index) => {
+    const cell = sheet[
+      utils.encode_cell({ r: index + 1, c: SITE_STATUS_COLUMN })
+    ];
+    const comOs = Boolean(row[SITE_HEADERS.length]);
+
+    if (cell) {
+      cell.s = {
+        font: {
+          bold: true,
+          color: { rgb: comOs ? '0E6027' : 'A2191F' },
+        },
+        fill: {
+          patternType: 'solid',
+          fgColor: { rgb: comOs ? 'DEFBE6' : 'FFF1F1' },
+        },
+        alignment: { vertical: 'center', horizontal: 'center' },
+      };
+    }
+  });
+
+  sheet['!cols'] = [
+    { wch: 18 },
+    { wch: 18 },
+    { wch: 18 },
+    { wch: 24 },
+    { wch: 16 },
+    { wch: 20 },
+    { wch: 22 },
+    { wch: 22 },
+    { wch: 14 },
+  ];
+  sheet['!rows'] = [{ hpt: 28 }];
+  sheet['!autofilter'] = {
+    ref: `A1:${utils.encode_col(SITE_HEADERS.length - 1)}${
+      rows.length + 1
+    }`,
+  };
+
+  const workbook = utils.book_new();
+
+  workbook.Props = {
+    Title: 'Sites e OS',
+    Subject: 'Catálogo de serviços',
+    Author: 'Gestão de Serviços',
+  };
+
+  utils.book_append_sheet(workbook, sheet, 'Sites');
+  writeFile(workbook, `sites-os-${todayIso()}.xlsx`);
+}
+
 /**
  * Exporta os serviços para uma planilha Excel no mesmo formato do modelo de
  * importação, permitindo reimportar o arquivo. Inclui as colunas do checklist

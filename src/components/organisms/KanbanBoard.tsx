@@ -176,6 +176,9 @@ export default function KanbanBoard({
                         {service.categoria || 'Sem categoria'}
                         {service.projeto ? ` · ${service.projeto}` : ''}
                       </p>
+                      <p className="kanban-card__oc">
+                        OC: {service.oc || '—'}
+                      </p>
                     </div>
 
                     <OverflowMenu
